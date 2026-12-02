@@ -78,3 +78,26 @@ test("oran taraması: oran arttıkça birikim ve sürdürülebilir harcama artar
   const [yirmi] = H.oranTaramasi(H.VARSAYILAN, [20]);
   yakin(yirmi.emekliBakiye, H.hesapla(H.VARSAYILAN).baz.emekliBakiye, 1e-12);
 });
+
+test("eş kapalıyken eşin alanları hesabı etkilemez", () => {
+  const a = H.hesapla({ ...H.VARSAYILAN, esVar: 0, esGelir: 999999, esKatki: 99999 });
+  const b = H.hesapla(H.VARSAYILAN);
+  yakin(a.baz.emekliBakiye, b.baz.emekliBakiye, 1e-12);
+  yakin(a.oran, b.oran);
+});
+
+test("eş eklenince katkılar toplanır, oranlar hane gelirine göre", () => {
+  const g = { ...H.VARSAYILAN, gelir: 60000, aylikKatki: 12000, esVar: 1, esGelir: 40000, esKatki: 8000 };
+  const r = H.hesapla(g);
+  assert.equal(r.p.toplamGelir, 100000);
+  assert.equal(r.p.toplamKatki, 20000);
+  yakin(r.oran, 20);
+  yakin(r.p.esPayi, 0.4);
+  // Hane katkısı 20.000 olan tek kişilik planla aynı sonuç
+  const tek = H.hesapla({ ...H.VARSAYILAN, gelir: 100000, aylikKatki: 20000 });
+  yakin(r.baz.emekliBakiye, tek.baz.emekliBakiye, 1e-12);
+  yakin(r.gerekenOran, (r.gerekenKatki / 100000) * 100);
+  const [satir] = H.oranTaramasi(g, [20]);
+  yakin(satir.katki, 20000);
+  yakin(satir.emekliBakiye, r.baz.emekliBakiye, 1e-12);
+});

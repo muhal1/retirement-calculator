@@ -31,7 +31,12 @@
   /* ------------------------------------------------------------ durum */
   let girdiler = { ...H.VARSAYILAN };
   let reel = true;
-  let oran = 20; // gelirin biriktirilen yüzdesi; gelir girilince aylık katkıyı belirler
+  // Her kişi için gelir, oran ve katkı alanı. Oran yalnızca arayüz durumudur; motor katkıyı kullanır.
+  const KISILER = [
+    { gelir: "gelir", oran: "birikimOrani", katki: "aylikKatki" },
+    { gelir: "esGelir", oran: "esBirikimOrani", katki: "esKatki" },
+  ];
+  const oranlar = { birikimOrani: 20, esBirikimOrani: 20 }; // gelirin biriktirilen yüzdesi
   let sonuc = null;
   let imlecIndeks = null;
 
@@ -53,9 +58,15 @@
     oranHesapla();
   }
 
-  /** Oranı mevcut gelir ve katkıdan türetir (gelir yoksa son oran korunur). */
+  /** Oranları mevcut gelir ve katkıdan türetir (gelir yoksa son oran korunur). */
   function oranHesapla() {
-    if (girdiler.gelir > 0) oran = Math.round((girdiler.aylikKatki / girdiler.gelir) * 1000) / 10;
+    for (const k of KISILER) {
+      if (girdiler[k.gelir] > 0) oranlar[k.oran] = Math.round((girdiler[k.katki] / girdiler[k.gelir]) * 1000) / 10;
+    }
+  }
+
+  function esGorunum() {
+    $("#gelirKutusu").classList.toggle("es-acik", girdiler.esVar === 1);
   }
 
   /** Odaktaki alana dokunmadan bir alanın görünen değerini günceller. */
@@ -77,10 +88,12 @@
   /* ------------------------------------------------------------ form */
   function formuDoldur() {
     for (const alan of $$("#girdiFormu [name]")) {
-      const d = alan.name === "birikimOrani" ? oran : girdiler[alan.name];
+      if (alan.type === "checkbox") { alan.checked = girdiler[alan.name] === 1; continue; }
+      const d = alan.name in oranlar ? oranlar[alan.name] : girdiler[alan.name];
       alan.value = alan.hasAttribute("data-para") ? tamFmt.format(d) : String(d);
     }
     $("#reelKip").checked = reel;
+    esGorunum();
   }
 
   function formuBagla() {
@@ -88,22 +101,32 @@
     form.addEventListener("input", (e) => {
       const alan = e.target;
       if (!alan.name) return;
+      if (alan.type === "checkbox") {
+        girdiler[alan.name] = alan.checked ? 1 : 0;
+        esGorunum();
+        hesaplaVeCiz();
+        return;
+      }
       const deger = alan.hasAttribute("data-para") ? paraCoz(alan.value) : sayiCoz(alan.value);
       if (!Number.isFinite(deger)) return;
-      if (alan.name === "birikimOrani") {
-        oran = Math.max(0, deger);
-        if (girdiler.gelir > 0) {
-          girdiler.aylikKatki = Math.round((girdiler.gelir * oran) / 100);
-          alanYaz("aylikKatki", girdiler.aylikKatki);
+      const kisi = KISILER.find((k) => [k.gelir, k.oran, k.katki].includes(alan.name));
+      if (kisi && alan.name === kisi.oran) {
+        // Oran değişti → katkı = gelir × oran
+        oranlar[kisi.oran] = Math.max(0, deger);
+        if (girdiler[kisi.gelir] > 0) {
+          girdiler[kisi.katki] = Math.round((girdiler[kisi.gelir] * oranlar[kisi.oran]) / 100);
+          alanYaz(kisi.katki, girdiler[kisi.katki]);
         }
       } else {
         girdiler[alan.name] = deger;
-        if (alan.name === "gelir" && deger > 0) {
-          girdiler.aylikKatki = Math.round((deger * oran) / 100);
-          alanYaz("aylikKatki", girdiler.aylikKatki);
-        } else if (alan.name === "aylikKatki") {
+        if (kisi && alan.name === kisi.gelir && deger > 0) {
+          // Gelir değişti → oran sabit, katkı yeniden hesaplanır
+          girdiler[kisi.katki] = Math.round((deger * oranlar[kisi.oran]) / 100);
+          alanYaz(kisi.katki, girdiler[kisi.katki]);
+        } else if (kisi && alan.name === kisi.katki) {
+          // Katkı değişti → oran yeniden hesaplanır
           oranHesapla();
-          alanYaz("birikimOrani", oran);
+          alanYaz(kisi.oran, oranlar[kisi.oran]);
         }
       }
       hesaplaVeCiz();
@@ -177,7 +200,7 @@
     if (sonuc.gerekenOran !== null) {
       const alt = document.createElement("span");
       alt.className = "istatistik-alt";
-      alt.textContent = "gelirin " + oranYazi(yukariOran(sonuc.gerekenOran));
+      alt.textContent = (p.esVar ? "hane gelirinin " : "gelirin ") + oranYazi(yukariOran(sonuc.gerekenOran));
       $("#sGerekenKatki").appendChild(alt);
     }
     $("#sGerekenKatki").title = gerekenKatki === null ? "" : para(gerekenKatki) + " / ay (ilk yıl)";
@@ -191,18 +214,32 @@
       cumle = `<b>${yil} yıl</b> sonra, ${p.emekYas} yaşında emekli olduğunda birikimin <b>${p.ufukYas} yaşına kadar yetiyor</b>. ` +
         `Aylık <b>${para(p.harcama)}</b> harcamayı (bugünün parasıyla) karşılayıp üstüne ${kisaPara(Math.abs(farkDeger))} fazla bırakıyor.`;
     } else {
+      const es = p.esVar === 1;
       const oranEk = sonuc.gerekenOran !== null
-        ? `, yani gelirinin <b>${oranYazi(yukariOran(sonuc.gerekenOran))}</b> kadarını biriktirmelisin (şu an ${oranYazi(sonuc.oran)})`
-        : ` (şu an ${para(p.aylikKatki)})`;
-      const ek = gerekenKatki !== null ? ` Hedefe ulaşmak için aylık katkını <b>${para(gerekenKatki)}</b> yapmalısın${oranEk}.` : "";
+        ? `, yani ${es ? "hane gelirinizin" : "gelirinin"} <b>${oranYazi(yukariOran(sonuc.gerekenOran))}</b> kadarını ${es ? "biriktirmelisiniz" : "biriktirmelisin"} (şu an ${oranYazi(sonuc.oran)})`
+        : ` (şu an ${para(p.toplamKatki)})`;
+      const ek = gerekenKatki === null ? ""
+        : es ? ` Hedefe ulaşmak için ikinizin toplam aylık katkısı <b>${para(gerekenKatki)}</b> olmalı${oranEk}.`
+        : ` Hedefe ulaşmak için aylık katkını <b>${para(gerekenKatki)}</b> yapmalısın${oranEk}.`;
       cumle = `Bu planla birikimin <b>${Math.floor(baz.bitisYasi)} yaşında tükeniyor</b>; ${p.ufukYas} yaşına ${Math.ceil(p.ufukYas - baz.bitisYasi)} yıl kala.` + ek;
     }
     $("#ozetCumle").innerHTML = cumle; // yalnızca kendi ürettiğimiz sayılar ve metinler
 
     const yasam = $("#yasamNotu");
-    yasam.classList.toggle("gizli", !(p.gelir > 0));
-    if (p.gelir > 0) {
-      yasam.textContent = `Şu an birikimden sonra aylık ${para(Math.max(0, p.gelir - p.aylikKatki))} ile yaşıyorsun. Emeklilikteki harcamanı buna göre seçebilirsin.`;
+    yasam.classList.toggle("gizli", !(p.toplamGelir > 0));
+    if (p.toplamGelir > 0) {
+      const kalan = para(Math.max(0, p.toplamGelir - p.toplamKatki));
+      yasam.textContent = p.esVar
+        ? `Şu an birikimden sonra hane olarak aylık ${kalan} ile yaşıyorsunuz. Emeklilikteki harcamayı buna göre seçebilirsiniz.`
+        : `Şu an birikimden sonra aylık ${kalan} ile yaşıyorsun. Emeklilikteki harcamanı buna göre seçebilirsin.`;
+    }
+
+    // Hane özeti (eş eklenince "Eşin" bölümünün altında)
+    if (p.esVar) {
+      const haneOran = sonuc.oran === null ? "" : ` (hane gelirinin ${oranYazi(sonuc.oran)})`;
+      $("#haneNotu").textContent =
+        `Hane: aylık gelir ${para(p.toplamGelir)}, toplam katkı ${para(p.toplamKatki)}${haneOran}. ` +
+        `Katkının %${Math.round((1 - p.esPayi) * 100)} senden, %${Math.round(p.esPayi * 100)} eşinden.`;
     }
 
     $("#sonucNot").textContent =
@@ -214,24 +251,30 @@
   /* ------------------------------------------------------------ oran tablosu */
   const STANDART_ORANLAR = [5, 10, 15, 20, 25, 30, 40, 50];
 
+  /** Tablodan seçilen oranı herkese uygular (eş varsa ikiniz de aynı oranı biriktirirsiniz). */
   function oranSec(yeni) {
-    oran = yeni;
-    girdiler.aylikKatki = Math.round((girdiler.gelir * oran) / 100);
-    alanYaz("birikimOrani", oran);
-    alanYaz("aylikKatki", girdiler.aylikKatki);
+    const kisiler = girdiler.esVar === 1 ? KISILER : KISILER.slice(0, 1);
+    for (const k of kisiler) {
+      oranlar[k.oran] = Math.round(yeni * 10) / 10;
+      alanYaz(k.oran, oranlar[k.oran]);
+      if (girdiler[k.gelir] > 0) {
+        girdiler[k.katki] = Math.round((girdiler[k.gelir] * yeni) / 100);
+        alanYaz(k.katki, girdiler[k.katki]);
+      }
+    }
     hesaplaVeCiz();
   }
 
   function oranCiz() {
     const { p } = sonuc;
-    const varMi = p.gelir > 0;
+    const varMi = p.toplamGelir > 0;
     $("#oranBos").classList.toggle("gizli", varMi);
     $("#oranKap").classList.toggle("gizli", !varMi);
     $("#oranNot").classList.toggle("gizli", !varMi);
-    $("#oranBaslik").textContent = varMi ? "gelir " + para(p.gelir) + "/ay" : "";
+    $("#oranBaslik").textContent = varMi ? (p.esVar ? "hane geliri " : "gelir ") + para(p.toplamGelir) + "/ay" : "";
     if (!varMi) return;
 
-    const simdiki = Math.round(sonuc.oran * 10) / 10;
+    const simdiki = sonuc.oran; // yuvarlanmadan: "Şu an" satırı gerçek katkıyı göstersin
     const gereken = sonuc.gerekenOran !== null && sonuc.gerekenOran > 0 && sonuc.gerekenOran <= 100
       ? yukariOran(sonuc.gerekenOran)
       : null;
@@ -281,6 +324,7 @@
     if (sonuc.gerekenOran === null) not = "";
     else if (sonuc.gerekenOran <= 0) not = "Mevcut birikimin tek başına yetiyor; katkı yapmasan da plan tutuyor.";
     else if (sonuc.gerekenOran > 100) not = `Gelirinin tamamını biriktirsen bile yetmiyor (gereken ${oranYazi(sonuc.gerekenOran)}). Emeklilik yaşını, harcamayı ya da varsayımları gözden geçir.`;
+    else if (p.esVar) not = `Planın tutması için hane gelirinizin en az ${oranYazi(yukariOran(sonuc.gerekenOran))} kadarını biriktirmeniz gerekiyor. Bir satıra tıklayınca o oran ikinize de uygulanır.`;
     else not = `Planın tutması için gelirinin en az ${oranYazi(yukariOran(sonuc.gerekenOran))} kadarını biriktirmen gerekiyor. Bir satıra tıklayınca o oran seçilir.`;
     $("#oranNot").textContent = not;
   }
@@ -478,11 +522,19 @@
     const toplam = goster(baz.emekliBakiye, baz.emekliFiyat);
     const katki = reel ? baz.toplamKatkiReel : baz.toplamKatki;
     const getiri = toplam - p.birikim - katki;
-    const parcalar = [
-      { ad: "Mevcut birikim", deger: p.birikim, renk: "mavi" },
-      { ad: "Katkıların", deger: katki, renk: "turuncu" },
-      { ad: reel ? "Reel getiri" : "Getiri", deger: getiri, renk: "turkuaz" },
-    ];
+    // Gelirler aynı oranda arttığı için eşin katkıdaki payı her yıl sabittir.
+    const parcalar = p.esVar
+      ? [
+          { ad: "Mevcut birikim", deger: p.birikim, renk: "mavi" },
+          { ad: "Senin katkın", deger: katki * (1 - p.esPayi), renk: "turuncu" },
+          { ad: "Eşinin katkısı", deger: katki * p.esPayi, renk: "mor" },
+          { ad: reel ? "Reel getiri" : "Getiri", deger: getiri, renk: "turkuaz" },
+        ]
+      : [
+          { ad: "Mevcut birikim", deger: p.birikim, renk: "mavi" },
+          { ad: "Katkıların", deger: katki, renk: "turuncu" },
+          { ad: reel ? "Reel getiri" : "Getiri", deger: getiri, renk: "turkuaz" },
+        ];
     const pozitif = parcalar.filter((x) => x.deger > 0);
     const payda = pozitif.reduce((a, x) => a + x.deger, 0) || 1;
     $("#kaynakToplam").textContent = "toplam " + kisaPara(toplam);

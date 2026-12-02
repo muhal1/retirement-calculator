@@ -10,6 +10,8 @@ kadar gerektiğini ve paranın kaç yaşına kadar yeteceğini hesaplayan statik
 - Gereken birikim, gereken aylık katkı, sürdürülebilir aylık harcama, paranın bittiği yaş
 - Aylık net gelir ve birikim oranı: gelirinin yüzde kaçını biriktirmen gerektiği ve
   %5–50 arası oranların karşılaştırması (satıra tıklayınca o oran seçilir)
+- Eş ekleme: eşin geliri, birikim oranı ve katkısı ayrı girilir; hesap hane
+  toplamıyla yapılır, kaynak çubuğunda senin ve eşinin katkısı ayrı görünür
 - Kötümser / baz / iyimser senaryo bandı, yıllık tablo
 - Girdiler adres çubuğunda tutulur: bağlantıyı paylaşınca aynı hesap açılır
 - Hesap tamamen tarayıcıda yapılır; sunucu, çerez, izleme yok

@@ -20,6 +20,9 @@
     birikim: 250000,
     gelir: 50000, // aylık net gelir; 0 = girilmedi (oran hesapları kapalı)
     aylikKatki: 10000,
+    esVar: 0, // 1 = eşin geliri ve katkısı haneye eklenir
+    esGelir: 40000,
+    esKatki: 8000,
     katkiArtis: 25,
     getiriBirikim: 32,
     getiriEmekli: 28,
@@ -36,6 +39,9 @@
     birikim: [0, 1e13],
     gelir: [0, 1e11],
     aylikKatki: [0, 1e11],
+    esVar: [0, 1],
+    esGelir: [0, 1e11],
+    esKatki: [0, 1e11],
     katkiArtis: [-50, 200],
     getiriBirikim: [-50, 300],
     getiriEmekli: [-50, 300],
@@ -68,6 +74,11 @@
       p.ufukYas = p.emekYas + 1;
       uyarilar.push("Plan ufku emeklilik yaşından büyük olmalı; " + p.ufukYas + " alındı.");
     }
+    // Hane toplamları: eş eklenmemişse yalnızca senin gelirin ve katkın.
+    p.esVar = p.esVar >= 0.5 ? 1 : 0;
+    p.toplamGelir = p.gelir + (p.esVar ? p.esGelir : 0);
+    p.toplamKatki = p.aylikKatki + (p.esVar ? p.esKatki : 0);
+    p.esPayi = p.esVar && p.toplamKatki > 0 ? p.esKatki / p.toplamKatki : 0; // katkıda eşin payı
     return { p, uyarilar };
   }
 
@@ -81,7 +92,7 @@
     const netIhtiyac = Math.max(0, p.harcama - p.digerGelir); // bugünün parasıyla, aylık
 
     let bakiye = p.birikim;
-    let katki = p.aylikKatki;
+    let katki = p.toplamKatki; // hane toplamı (dogrula hesaplar)
     let toplamKatki = 0;
     let toplamKatkiReel = 0;
     let bittiAy = null;
@@ -188,8 +199,9 @@
     return {
       p,
       uyarilar,
-      oran: p.gelir > 0 ? (p.aylikKatki / p.gelir) * 100 : null, // gelirin yüzde kaçı biriktiriliyor
-      gerekenOran: p.gelir > 0 && gerekenKatki !== null ? (gerekenKatki / p.gelir) * 100 : null,
+      // Oranlar hane gelirine göre (eş yoksa yalnızca senin gelirin)
+      oran: p.toplamGelir > 0 ? (p.toplamKatki / p.toplamGelir) * 100 : null,
+      gerekenOran: p.toplamGelir > 0 && gerekenKatki !== null ? (gerekenKatki / p.toplamGelir) * 100 : null,
       baz,
       kotumser,
       iyimser,
@@ -204,15 +216,15 @@
 
   /**
    * "Gelirimin %X'ini biriktirsem ne olur?" — her oran için baz senaryo özeti.
-   * Gelir girilmemişse boş dizi döner.
+   * Oran hane gelirine uygulanır. Gelir girilmemişse boş dizi döner.
    */
   function oranTaramasi(ham, oranlar) {
     const { p } = dogrula(ham);
-    if (!(p.gelir > 0)) return [];
+    if (!(p.toplamGelir > 0)) return [];
     const pvBirim = birimBugunkuDeger(p);
     return oranlar.map((oran) => {
-      const katki = (p.gelir * oran) / 100;
-      const s = simuleEt({ ...p, aylikKatki: katki }, 0);
+      const katki = (p.toplamGelir * oran) / 100;
+      const s = simuleEt({ ...p, toplamKatki: katki }, 0);
       return {
         oran,
         katki,

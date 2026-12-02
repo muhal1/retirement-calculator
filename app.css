@@ -7,6 +7,12 @@
 .alan-notu { margin: 14px 0 0; }
 .ust-onay { flex-basis: auto !important; padding: 0 6px; }
 
+/* Eş: "Sen / Eşin / Ortak" alt başlıkları ve eş alanları yalnızca eş eklenince görünür. */
+.alt-baslik { margin: 18px 0 -4px; color: var(--soluk); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.es-ile { display: none; }
+.es-acik .es-ile { display: block; }
+.es-anahtari { flex-basis: auto !important; }
+
 /* --------------------------------------------------------------- sonuç */
 .ozet-cumle { margin: 14px 0 4px; font-size: 15px; line-height: 1.5; }
 .ozet-cumle b { font-weight: 650; }
@@ -53,6 +59,11 @@
 .kaynak-parca.mavi { background: var(--mavi); }
 .kaynak-parca.turuncu { background: var(--turuncu); }
 .kaynak-parca.turkuaz { background: var(--turkuaz); }
+.kaynak-parca.mor { background: var(--mor); color: var(--mor-ustu); }
+/* Mor her iki temada da koyu kalır: üstündeki yazı iki temada da açık renk. */
+:root { --mor-ustu: var(--kart); }
+@media (prefers-color-scheme: dark) { :root:not([data-tema="acik"]) { --mor-ustu: var(--yazi); } }
+:root[data-tema="koyu"] { --mor-ustu: var(--yazi); }
 .kaynak-lejant { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 12px; font-size: 12.5px; }
 .kaynak-lejant span { display: inline-flex; align-items: center; gap: 7px; color: var(--soluk); }
 .kaynak-lejant b { color: var(--yazi); font-weight: 600; font-variant-numeric: tabular-nums; }
