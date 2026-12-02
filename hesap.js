@@ -79,7 +79,88 @@
     p.toplamGelir = p.gelir + (p.esVar ? p.esGelir : 0);
     p.toplamKatki = p.aylikKatki + (p.esVar ? p.esKatki : 0);
     p.esPayi = p.esVar && p.toplamKatki > 0 ? p.esKatki / p.toplamKatki : 0; // katkıda eşin payı
+
+    p.harcamalar = harcamaDogrula(ham?.harcamalar);
+    for (const h of p.harcamalar) {
+      if (h.tutar > 0 && (h.yas < p.yas || h.yas >= p.ufukYas)) {
+        uyarilar.push(`"${h.ad || "Harcama"}" ${h.yas} yaşında; plan aralığının (${p.yas}–${p.ufukYas}) dışında olduğu için hesaba katılmadı.`);
+      }
+    }
     return { p, uyarilar };
+  }
+
+  /* ------------------------------------------------------- planlı harcamalar */
+  const sinirla = (v, alt, ust, varsayilan) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.min(ust, Math.max(alt, n)) : varsayilan;
+  };
+
+  /**
+   * Tek seferlik büyük harcamalar (ev, araba, düğün…). Tutar bugünün parasıyla girilir.
+   * odeme "pesin": tamamı o ay birikimden çıkar.
+   * odeme "kredi": peşinat o ay, kalan anapara sabit nominal taksitlerle (aylık faiz) ödenir;
+   *                taksitler de birikimden çıkar (yani o dönem katkının bir kısmı taksite gider).
+   */
+  function harcamaDogrula(liste) {
+    if (!Array.isArray(liste)) return [];
+    return liste.slice(0, 30).map((h) => ({
+      ad: String(h?.ad ?? "").slice(0, 40),
+      tutar: sinirla(h?.tutar, 0, 1e12, 0),
+      yas: Math.round(sinirla(h?.yas, 0, 120, 0) * 12) / 12,
+      odeme: h?.odeme === "kredi" ? "kredi" : "pesin",
+      pesinat: sinirla(h?.pesinat, 0, 100, 20),
+      vade: Math.round(sinirla(h?.vade, 1, 600, 120)),
+      faiz: sinirla(h?.faiz, 0, 20, 0), // aylık %
+    }));
+  }
+
+  /** Sabit taksitli kredinin aylık taksiti (anüite). Faiz 0 ise eşit taksit. */
+  function krediTaksiti(anapara, aylikFaizYuzde, vade) {
+    const r = aylikFaizYuzde / 100;
+    return r === 0 ? anapara / vade : (anapara * r) / (1 - Math.pow(1 + r, -vade));
+  }
+
+  /** Harcamaları aylık nominal çıkış dizisine çevirir; her harcama için özet döndürür. */
+  function harcamaPlani(p) {
+    const iA = ayliga(p.enflasyon);
+    const nToplam = (p.ufukYas - p.yas) * 12;
+    const cikis = new Float64Array(nToplam);
+    const ozet = [];
+    for (const h of p.harcamalar || []) {
+      const m0 = Math.round((h.yas - p.yas) * 12);
+      if (!(h.tutar > 0) || m0 < 0 || m0 >= nToplam) {
+        ozet.push({ ...h, gecerli: false });
+        continue;
+      }
+      const fiyat0 = Math.pow(1 + iA, m0);
+      const nominal = h.tutar * fiyat0;
+      let pesinatTutar = nominal;
+      let taksit = 0;
+      let reelOdeme = h.tutar;
+      if (h.odeme === "kredi") {
+        pesinatTutar = (nominal * h.pesinat) / 100;
+        taksit = krediTaksiti(nominal - pesinatTutar, h.faiz, h.vade);
+        reelOdeme = pesinatTutar / fiyat0;
+        for (let k = 1; k <= h.vade; k++) {
+          const m = m0 + k;
+          if (m < nToplam) cikis[m] += taksit;
+          reelOdeme += taksit / Math.pow(1 + iA, m0 + k);
+        }
+      }
+      cikis[m0] += pesinatTutar;
+      ozet.push({
+        ...h,
+        gecerli: true,
+        ay: m0,
+        nominal, // o günün fiyatıyla tutar
+        pesinatTutar,
+        taksit, // nominal, sabit
+        taksitBugun: taksit / fiyat0, // ilk taksitin bugünün parasıyla karşılığı
+        toplamOdeme: pesinatTutar + taksit * (h.odeme === "kredi" ? h.vade : 0),
+        reelOdeme, // tüm ödemelerin bugünün parasıyla toplamı (enflasyon sabit taksiti eritir)
+      });
+    }
+    return { cikis, ozet };
   }
 
   /** Tek senaryoyu ay ay simüle eder. getiriFark: iki dönemin getirisine eklenen puan. */
@@ -90,11 +171,15 @@
     const nBirikim = (p.emekYas - p.yas) * 12;
     const nToplam = (p.ufukYas - p.yas) * 12;
     const netIhtiyac = Math.max(0, p.harcama - p.digerGelir); // bugünün parasıyla, aylık
+    const ek = harcamaPlani(p).cikis; // planlı harcamalar, aylık nominal
 
     let bakiye = p.birikim;
     let katki = p.toplamKatki; // hane toplamı (dogrula hesaplar)
     let toplamKatki = 0;
     let toplamKatkiReel = 0;
+    let harcamaBirikim = 0; // birikim döneminde yapılan planlı harcamalar (nominal)
+    let harcamaBirikimReel = 0;
+    let eksiAy = null; // birikim döneminde bakiyenin ilk eksiye düştüğü ay
     let bittiAy = null;
     let karsilanamayan = 0;
     let emekliBakiye = p.birikim;
@@ -104,20 +189,26 @@
     for (let m = 0; m < nToplam; m++) {
       if (m % 12 === 0) {
         if (m > 0 && m < nBirikim) katki *= 1 + p.katkiArtis / 100;
-        yil = { yas: p.yas + m / 12, baslangic: bakiye, katki: 0, getiri: 0, cekim: 0, eksik: 0, emeklilik: m >= nBirikim };
+        yil = { yas: p.yas + m / 12, baslangic: bakiye, katki: 0, getiri: 0, harcama: 0, cekim: 0, eksik: 0, emeklilik: m >= nBirikim };
       }
       const fiyat = Math.pow(1 + iA, m + 1); // ay sonundaki fiyat düzeyi
       if (m < nBirikim) {
+        // Eksi bakiye aynı oranda büyür: geleceğin katkılarından borçlanmak gibi (hesap doğrusal kalır).
         const getiri = bakiye * rB;
-        bakiye += getiri + katki;
+        bakiye += getiri + katki - ek[m];
         yil.getiri += getiri;
         yil.katki += katki;
+        yil.harcama += ek[m];
         toplamKatki += katki;
         toplamKatkiReel += katki / fiyat;
+        harcamaBirikim += ek[m];
+        harcamaBirikimReel += ek[m] / fiyat;
+        if (bakiye < -1e-6 && eksiAy === null) eksiAy = m;
         if (m === nBirikim - 1) emekliBakiye = bakiye;
       } else {
         const getiri = Math.max(0, bakiye) * rE;
-        const ihtiyac = netIhtiyac * Math.pow(1 + iA, m);
+        const yasam = netIhtiyac * Math.pow(1 + iA, m);
+        const ihtiyac = yasam + ek[m];
         const eldeki = bakiye + getiri;
         const cekim = Math.min(ihtiyac, Math.max(0, eldeki));
         bakiye = eldeki - cekim;
@@ -128,7 +219,10 @@
           if (bittiAy === null) bittiAy = m;
         }
         yil.getiri += getiri;
-        yil.cekim += cekim;
+        if (ihtiyac > 0) {
+          yil.cekim += (cekim * yasam) / ihtiyac;
+          yil.harcama += (cekim * ek[m]) / ihtiyac;
+        }
       }
       if (m % 12 === 11) {
         yil.bitis = bakiye;
@@ -144,6 +238,10 @@
       emekliFiyat: Math.pow(1 + iA, nBirikim),
       toplamKatki,
       toplamKatkiReel,
+      harcamaBirikim,
+      harcamaBirikimReel,
+      eksiAy,
+      eksiYasi: eksiAy === null ? null : p.yas + eksiAy / 12,
       bittiAy,
       bitisYasi: bittiAy === null ? null : p.yas + bittiAy / 12,
       karsilanamayan,
@@ -181,6 +279,31 @@
     return bakiye;
   }
 
+  /**
+   * Planlı harcamaların emeklilik başına taşınmış değerleri (nominal):
+   * harcamaFV: birikim dönemindeki çıkışların birikim getirisiyle büyümüş toplamı,
+   * harcamaPV: emeklilik dönemindeki çıkışların emeklilik getirisiyle iskonto edilmiş toplamı.
+   */
+  function harcamaDegerleri(p) {
+    const { cikis, ozet } = harcamaPlani(p);
+    const rB = ayliga(p.getiriBirikim);
+    const rE = ayliga(p.getiriEmekli);
+    const nBirikim = (p.emekYas - p.yas) * 12;
+    let harcamaFV = 0;
+    let harcamaPV = 0;
+    for (let m = 0; m < cikis.length; m++) {
+      if (!cikis[m]) continue;
+      if (m < nBirikim) harcamaFV += cikis[m] * Math.pow(1 + rB, nBirikim - 1 - m);
+      else harcamaPV += cikis[m] / Math.pow(1 + rE, m - nBirikim + 1);
+    }
+    return { harcamaFV, harcamaPV, ozet };
+  }
+
+  /** Emeklilik bakiyesinin ufka kadar taşıyabileceği aylık harcama (bugünün parasıyla, diğer gelir dahil). */
+  function surdurulebilirHesapla(emekliBakiye, harcamaPV, pvBirim, p) {
+    return (pvBirim > 0 ? Math.max(0, emekliBakiye - harcamaPV) / pvBirim : 0) + p.digerGelir;
+  }
+
   /** Ana hesap: üç senaryo + hedefler. */
   function hesapla(ham) {
     const { p, uyarilar } = dogrula(ham);
@@ -190,15 +313,28 @@
 
     const netIhtiyac = Math.max(0, p.harcama - p.digerGelir);
     const pvBirim = birimBugunkuDeger(p);
-    const hedef = netIhtiyac * pvBirim; // emeklilik başında gereken nominal birikim
+    const { harcamaFV, harcamaPV, ozet: harcamaOzet } = harcamaDegerleri(p);
+    // Emeklilik başında gereken nominal birikim: yaşam çekimleri + emeklilikteki planlı harcamalar
+    const hedef = netIhtiyac * pvBirim + harcamaPV;
     const fvBirim = birimKatkiGelecekDegeri(p);
-    const baslangicFV = p.birikim * Math.pow(1 + ayliga(p.getiriBirikim), baz.nBirikim);
+    // Katkısız emeklilik bakiyesi: mevcut birikimin büyümesi − birikim dönemindeki harcamaların büyümüş hâli
+    const baslangicFV = p.birikim * Math.pow(1 + ayliga(p.getiriBirikim), baz.nBirikim) - harcamaFV;
     const gerekenKatki = fvBirim > 0 ? Math.max(0, (hedef - baslangicFV) / fvBirim) : null;
-    const surdurulebilirHarcama = (pvBirim > 0 ? baz.emekliBakiye / pvBirim : 0) + p.digerGelir;
+    const surdurulebilirHarcama = surdurulebilirHesapla(baz.emekliBakiye, harcamaPV, pvBirim, p);
+
+    if (baz.eksiYasi !== null) {
+      uyarilar.push(
+        `Planlı harcamalar yüzünden birikimin ${Math.floor(baz.eksiYasi)} yaşında eksiye düşüyor. ` +
+        `Hesap bu açığın sonraki katkılarla kapandığını varsayar (getiri oranında borçlanmak gibi); gerçekte kredi ya da erteleme gerekir.`
+      );
+    }
 
     return {
       p,
       uyarilar,
+      harcamaOzet, // her planlı harcamanın özeti (taksit, toplam ödeme…)
+      harcamaPV, // emeklilikteki harcamaların emeklilik başındaki değeri (nominal)
+      harcamaFV, // birikim dönemindeki harcamaların emeklilik başındaki değeri (nominal)
       // Oranlar hane gelirine göre (eş yoksa yalnızca senin gelirin)
       oran: p.toplamGelir > 0 ? (p.toplamKatki / p.toplamGelir) * 100 : null,
       gerekenOran: p.toplamGelir > 0 && gerekenKatki !== null ? (gerekenKatki / p.toplamGelir) * 100 : null,
@@ -222,6 +358,7 @@
     const { p } = dogrula(ham);
     if (!(p.toplamGelir > 0)) return [];
     const pvBirim = birimBugunkuDeger(p);
+    const { harcamaPV } = harcamaDegerleri(p);
     return oranlar.map((oran) => {
       const katki = (p.toplamGelir * oran) / 100;
       const s = simuleEt({ ...p, toplamKatki: katki }, 0);
@@ -230,14 +367,17 @@
         katki,
         emekliBakiye: s.emekliBakiye,
         emekliFiyat: s.emekliFiyat,
-        surdurulebilirHarcama: (pvBirim > 0 ? s.emekliBakiye / pvBirim : 0) + p.digerGelir,
+        surdurulebilirHarcama: surdurulebilirHesapla(s.emekliBakiye, harcamaPV, pvBirim, p),
         bitisYasi: s.bitisYasi,
         hedefteMi: s.bittiAy === null,
       };
     });
   }
 
-  const api = { VARSAYILAN, SINIR, ayliga, dogrula, simuleEt, hesapla, oranTaramasi, birimBugunkuDeger, birimKatkiGelecekDegeri };
+  const api = {
+    VARSAYILAN, SINIR, ayliga, dogrula, simuleEt, hesapla, oranTaramasi,
+    harcamaPlani, harcamaDegerleri, krediTaksiti, birimBugunkuDeger, birimKatkiGelecekDegeri,
+  };
   if (typeof module === "object" && module.exports) module.exports = api;
   else kok.Hesap = api;
 })(typeof window !== "undefined" ? window : globalThis);

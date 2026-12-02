@@ -29,7 +29,7 @@
   }
 
   /* ------------------------------------------------------------ durum */
-  let girdiler = { ...H.VARSAYILAN };
+  let girdiler = { ...H.VARSAYILAN, harcamalar: [] };
   let reel = true;
   // Her kişi için gelir, oran ve katkı alanı. Oran yalnızca arayüz durumudur; motor katkıyı kullanır.
   const KISILER = [
@@ -43,9 +43,10 @@
   function durumYukle() {
     const url = new URLSearchParams(location.search);
     let kaynak = null;
-    if ([...url.keys()].some((k) => k in H.VARSAYILAN)) {
+    if ([...url.keys()].some((k) => k in H.VARSAYILAN || k === "h")) {
       kaynak = {};
       for (const k of Object.keys(H.VARSAYILAN)) if (url.has(k)) kaynak[k] = Number(url.get(k));
+      kaynak.harcamalar = harcamaCoz(url.get("h"));
     } else {
       try { kaynak = JSON.parse(localStorage.getItem(DEPO) || "null"); } catch { kaynak = null; }
     }
@@ -53,9 +54,27 @@
       for (const k of Object.keys(H.VARSAYILAN)) {
         if (Number.isFinite(Number(kaynak[k]))) girdiler[k] = Number(kaynak[k]);
       }
+      if (Array.isArray(kaynak.harcamalar)) girdiler.harcamalar = H.dogrula({ harcamalar: kaynak.harcamalar }).p.harcamalar;
       if (url.get("reel") === "0" || kaynak.reel === false) reel = false;
     }
     oranHesapla();
+  }
+
+  /* Harcamalar adres çubuğunda kısa dizi olarak tutulur: [ad, tutar, yaş, kredi?1:0, peşinat, vade, faiz] */
+  function harcamaKodla(liste) {
+    return JSON.stringify(liste.map((h) => [h.ad, h.tutar, h.yas, h.odeme === "kredi" ? 1 : 0, h.pesinat, h.vade, h.faiz]));
+  }
+  function harcamaCoz(metin) {
+    if (!metin) return [];
+    try {
+      const dizi = JSON.parse(metin);
+      if (!Array.isArray(dizi)) return [];
+      return dizi.filter(Array.isArray).map(([ad, tutar, yas, kredi, pesinat, vade, faiz]) => ({
+        ad, tutar, yas, odeme: kredi === 1 ? "kredi" : "pesin", pesinat, vade, faiz,
+      }));
+    } catch {
+      return [];
+    }
   }
 
   /** Oranları mevcut gelir ve katkıdan türetir (gelir yoksa son oran korunur). */
@@ -80,6 +99,7 @@
     try { localStorage.setItem(DEPO, JSON.stringify({ ...girdiler, reel })); } catch {}
     const url = new URLSearchParams();
     for (const k of Object.keys(H.VARSAYILAN)) if (girdiler[k] !== H.VARSAYILAN[k]) url.set(k, String(girdiler[k]));
+    if (girdiler.harcamalar.length) url.set("h", harcamaKodla(girdiler.harcamalar));
     if (!reel) url.set("reel", "0");
     const sorgu = url.toString();
     history.replaceState(null, "", location.pathname + (sorgu ? "?" + sorgu : "") + location.hash);
@@ -137,7 +157,8 @@
     });
     $("#reelKip").addEventListener("change", (e) => { reel = e.target.checked; hesaplaVeCiz(); });
     $("#sifirla").addEventListener("click", () => {
-      girdiler = { ...H.VARSAYILAN };
+      girdiler = { ...H.VARSAYILAN, harcamalar: [] };
+      harcamaListesiCiz();
       reel = true;
       oranHesapla();
       formuDoldur();
@@ -156,6 +177,156 @@
     });
   }
 
+  /* ------------------------------------------------------------ planlı harcamalar */
+  // Hızlı ekleme şablonları. Tutar bilerek boş: tutarı kullanıcı girer, uydurma rakam yok.
+  const SABLONLAR = {
+    ev: { ad: "Ev", yasFark: 5, odeme: "kredi", pesinat: 20, vade: 120, faiz: 0 },
+    araba: { ad: "Araba", yasFark: 2, odeme: "pesin", pesinat: 30, vade: 36, faiz: 0 },
+    dugun: { ad: "Düğün", yasFark: 1, odeme: "pesin", pesinat: 20, vade: 12, faiz: 0 },
+    esya: { ad: "Ev eşyası", yasFark: 1, odeme: "pesin", pesinat: 20, vade: 12, faiz: 0 },
+    bedelli: { ad: "Bedelli askerlik", yasFark: 0, odeme: "pesin", pesinat: 20, vade: 12, faiz: 0 },
+    diger: { ad: "", yasFark: 1, odeme: "pesin", pesinat: 20, vade: 12, faiz: 0 },
+  };
+
+  function harcamaEkle(anahtar) {
+    const s = SABLONLAR[anahtar] || SABLONLAR.diger;
+    const yas = Math.min(Math.round(girdiler.yas) + s.yasFark, Math.round(girdiler.ufukYas) - 1);
+    girdiler.harcamalar.push({ ad: s.ad, tutar: 0, yas, odeme: s.odeme, pesinat: s.pesinat, vade: s.vade, faiz: s.faiz });
+    harcamaListesiCiz();
+    hesaplaVeCiz();
+    const satirlar = $$("#harcamaListesi .harcama");
+    satirlar[satirlar.length - 1]?.querySelector('[data-alan="tutar"]')?.focus();
+  }
+
+  /** Listeyi baştan kurar (yalnızca ekleme/silmede; yazarken odak kaybolmasın diye). */
+  function harcamaListesiCiz() {
+    const liste = $("#harcamaListesi");
+    const parca = document.createDocumentFragment();
+    girdiler.harcamalar.forEach((h, i) => {
+      const satir = document.createElement("div");
+      satir.className = "harcama" + (h.odeme === "kredi" ? " kredi" : "");
+      satir.dataset.i = String(i);
+      const alan = (etiket, girdi, sinif = "") => {
+        const l = document.createElement("label");
+        l.className = "alan " + sinif;
+        const s = document.createElement("span");
+        s.textContent = etiket;
+        l.append(s, girdi);
+        return l;
+      };
+      const girdi = (ad, deger, { paraMi = false, ...ozellik } = {}) => {
+        const g = document.createElement("input");
+        g.dataset.alan = ad;
+        g.autocomplete = "off";
+        Object.assign(g, ozellik);
+        if (paraMi) { g.setAttribute("data-para", ""); g.type = "text"; g.inputMode = "decimal"; }
+        g.value = paraMi ? (deger ? tamFmt.format(deger) : "") : String(deger);
+        return g;
+      };
+
+      const ust = document.createElement("div");
+      ust.className = "harcama-ust";
+      const ad = girdi("ad", h.ad, { type: "text", placeholder: "Harcama adı", maxLength: 40 });
+      ad.setAttribute("aria-label", "Harcama adı");
+      const sil = document.createElement("button");
+      sil.type = "button";
+      sil.className = "dugme minik";
+      sil.dataset.sil = "";
+      sil.textContent = "×";
+      sil.title = "Harcamayı sil";
+      sil.setAttribute("aria-label", "Harcamayı sil");
+      ust.append(ad, sil);
+
+      const izgara = document.createElement("div");
+      izgara.className = "alan-izgara";
+      const odeme = document.createElement("select");
+      odeme.dataset.alan = "odeme";
+      for (const [deger, metin] of [["pesin", "Peşin (birikimden)"], ["kredi", "Kredi / taksit"]]) {
+        const o = document.createElement("option");
+        o.value = deger;
+        o.textContent = metin;
+        odeme.appendChild(o);
+      }
+      odeme.value = h.odeme;
+      izgara.append(
+        alan("Tutar (bugünün ₺'si)", girdi("tutar", h.tutar, { paraMi: true, placeholder: "Tutarı gir" })),
+        alan("Yaş", girdi("yas", h.yas, { type: "number", step: 1, min: 0, max: 120, inputMode: "numeric" })),
+        alan("Ödeme", odeme),
+        alan("Peşinat (%)", girdi("pesinat", h.pesinat, { type: "number", step: 1, min: 0, max: 100 }), "kredi-ile"),
+        alan("Vade (ay)", girdi("vade", h.vade, { type: "number", step: 1, min: 1, max: 600 }), "kredi-ile"),
+        alan("Aylık faiz (%)", girdi("faiz", h.faiz, { type: "number", step: 0.01, min: 0, max: 20 }), "kredi-ile"),
+      );
+
+      const ozet = document.createElement("p");
+      ozet.className = "harcama-ozet soluk kucuk-yazi";
+      satir.append(ust, izgara, ozet);
+      parca.appendChild(satir);
+    });
+    liste.replaceChildren(parca);
+  }
+
+  /** Her satırın altındaki özeti ve başlıktaki toplamı günceller. */
+  function harcamaOzetCiz() {
+    const ozetler = sonuc.harcamaOzet || [];
+    let toplamBugun = 0;
+    let toplamOdemeBugun = 0;
+    $$("#harcamaListesi .harcama").forEach((satir, i) => {
+      const o = ozetler[i];
+      const h = girdiler.harcamalar[i];
+      const kutu = satir.querySelector(".harcama-ozet");
+      satir.classList.toggle("kredi", h.odeme === "kredi");
+      satir.classList.toggle("gecersiz", !o || !o.gecerli);
+      if (!o || !(h.tutar > 0)) { kutu.textContent = "Tutarı girince hesaba katılır."; return; }
+      if (!o.gecerli) { kutu.textContent = "Yaş plan aralığının dışında; hesaba katılmadı."; return; }
+      toplamBugun += o.tutar;
+      toplamOdemeBugun += o.reelOdeme;
+      const yas = Math.floor(o.yas);
+      if (o.odeme === "pesin") {
+        kutu.innerHTML = `${yas} yaşında o günün fiyatıyla <b>${kisaPara(o.nominal)}</b>, birikimden peşin ödenir.`;
+      } else {
+        const faizNotu = o.faiz === 0 ? " Faiz 0 girildi: faizsiz taksit varsayılıyor; kredinin faizini girmeyi unutma." : "";
+        kutu.innerHTML =
+          `${yas} yaşında peşinat <b>${kisaPara(o.pesinatTutar)}</b>, sonra ${o.vade} ay boyunca aylık <b>${para(o.taksit)}</b> taksit ` +
+          `(ilk taksit bugünün parasıyla ≈ ${para(o.taksitBugun)}). Toplam ödeme ${kisaPara(o.toplamOdeme)}; ` +
+          `bugünün parasıyla ≈ <b>${kisaPara(o.reelOdeme)}</b>.${faizNotu}`;
+      }
+    });
+    const varMi = toplamBugun > 0;
+    $("#harcamaToplam").textContent = !varMi ? ""
+      : Math.abs(toplamOdemeBugun - toplamBugun) < 1 ? "toplam " + kisaPara(toplamBugun)
+      : `toplam ${kisaPara(toplamBugun)} · ödemeler ≈ ${kisaPara(toplamOdemeBugun)}`;
+    $("#harcamaToplam").title = varMi ? "Bugünün parasıyla. İkinci rakam, kredi taksitleri dahil tüm ödemelerin bugünkü karşılığı." : "";
+  }
+
+  function harcamaBagla() {
+    $(".hizli-ekle").addEventListener("click", (e) => {
+      const d = e.target.closest("[data-sablon]");
+      if (d) harcamaEkle(d.dataset.sablon);
+    });
+    const liste = $("#harcamaListesi");
+    liste.addEventListener("click", (e) => {
+      if (!e.target.closest("[data-sil]")) return;
+      const i = Number(e.target.closest(".harcama").dataset.i);
+      girdiler.harcamalar.splice(i, 1);
+      harcamaListesiCiz();
+      hesaplaVeCiz();
+    });
+    liste.addEventListener("input", (e) => {
+      const g = e.target;
+      const alan = g.dataset.alan;
+      if (!alan) return;
+      const h = girdiler.harcamalar[Number(g.closest(".harcama").dataset.i)];
+      if (alan === "ad") h.ad = g.value;
+      else if (alan === "odeme") h.odeme = g.value;
+      else {
+        const deger = g.hasAttribute("data-para") ? paraCoz(g.value) : sayiCoz(g.value);
+        if (!Number.isFinite(deger)) return;
+        h[alan] = deger;
+      }
+      hesaplaVeCiz();
+    });
+  }
+
   /* ------------------------------------------------------------ hesap */
   const goster = (nominal, fiyat) => (reel ? nominal / fiyat : nominal);
 
@@ -163,6 +334,7 @@
     sonuc = H.hesapla(girdiler);
     durumKaydet();
     uyariCiz();
+    harcamaOzetCiz();
     sonucCiz();
     oranCiz();
     grafikCiz();
@@ -244,6 +416,7 @@
 
     $("#sonucNot").textContent =
       `Tutarlar ${birim}. Sürdürülebilir harcama aylık, diğer gelir dahil. ` +
+      ((sonuc.harcamaOzet || []).some((h) => h.gecerli) ? "Planlı harcamalar birikimden düşüldü; gereken birikim emeklilikteki harcamaları da kapsar. " : "") +
       `Kötümser senaryoda para ${sonuc.kotumser.bitisYasi === null ? p.ufukYas + " yaşına kadar yetiyor" : Math.floor(sonuc.kotumser.bitisYasi) + " yaşında bitiyor"}, ` +
       `iyimserde ${sonuc.iyimser.bitisYasi === null ? p.ufukYas + " yaşına kadar yetiyor" : Math.floor(sonuc.iyimser.bitisYasi) + " yaşında bitiyor"}.`;
   }
@@ -336,7 +509,14 @@
     const adet = baz.yillar.length + 1;
     const veri = [];
     for (let i = 0; i < adet; i++) {
-      veri.push({ yas: p.yas + i, baz: nokta(baz, i), kot: nokta(kotumser, i), iyi: nokta(iyimser, i) });
+      const y = baz.yillar[i - 1];
+      veri.push({
+        yas: p.yas + i,
+        baz: nokta(baz, i),
+        kot: nokta(kotumser, i),
+        iyi: nokta(iyimser, i),
+        harcama: i === 0 || !y.harcama ? 0 : goster(y.harcama, y.fiyat), // o yıl (yaş i−1 → i) yapılan planlı harcama
+      });
     }
     return veri;
   }
@@ -371,18 +551,21 @@
     // Ölçeği baz senaryo ve hedef belirler; iyimser bant çok uçarsa üstten kırpılır (değeri ipucunda).
     const bazMaks = Math.max(hedefGoster, ...veri.map((d) => d.baz), 1);
     const yMaksHam = Math.min(Math.max(...veri.map((d) => d.iyi), bazMaks), bazMaks * 1.6);
-    const adim = guzelAdim(yMaksHam, G < 480 ? 4 : 5);
+    // Harcamalar bakiyeyi eksiye düşürdüyse açık da görünsün (çok derinse kırpılır).
+    const yMinHam = Math.max(Math.min(0, ...veri.map((d) => d.baz)), -yMaksHam * 1.5);
+    const adim = guzelAdim(yMaksHam - yMinHam, G < 480 ? 4 : 5);
     const yMaks = Math.ceil((yMaksHam * 1.04) / adim) * adim;
+    const yMin = yMinHam < 0 ? Math.floor((yMinHam * 1.04) / adim) * adim : 0;
 
     // Sol boşluk en uzun tik etiketine göre
     const tikler = [];
-    for (let v = 0; v <= yMaks + adim / 2; v += adim) tikler.push(v);
+    for (let v = yMin; v <= yMaks + adim / 2; v += adim) tikler.push(Math.abs(v) < adim / 1e6 ? 0 : v);
     const solBosluk = Math.max(...tikler.map((v) => kisaPara(v).length)) * 6.4 + 12;
     const kenar = { sol: solBosluk, sag: 14, ust: 22, alt: 26 };
     const cG = G - kenar.sol - kenar.sag;
     const cY = Y - kenar.ust - kenar.alt;
     const xOlcek = (yas) => kenar.sol + ((yas - p.yas) / (p.ufukYas - p.yas)) * cG;
-    const yOlcek = (v) => kenar.ust + cY - (Math.max(0, v) / yMaks) * cY;
+    const yOlcek = (v) => kenar.ust + cY - ((Math.max(yMin, v) - yMin) / (yMaks - yMin)) * cY;
     grafikGeometri = { veri, xOlcek, yOlcek, kenar, cG, cY };
 
     const svg = el("svg", { viewBox: `0 0 ${G} ${Y}`, "aria-hidden": "true" });
@@ -416,7 +599,19 @@
     et.textContent = "Emeklilik · " + p.emekYas;
 
     // Baz çizgi
-    el("path", { d: "M" + veri.map((d) => `${xOlcek(d.yas).toFixed(1)},${yOlcek(d.baz).toFixed(1)}`).join("L"), class: "g-cizgi" }, svg);
+    el("path", { d: "M" + veri.map((d) => `${xOlcek(d.yas).toFixed(1)},${yOlcek(d.baz).toFixed(1)}`).join("L"), class: "g-cizgi", "clip-path": "url(#grafikAlani)" }, svg);
+
+    // Planlı harcama işaretleri: harcamanın yaşında, baz çizginin üstünde
+    const gecerliHarcamalar = (sonuc.harcamaOzet || []).filter((h) => h.gecerli);
+    for (const h of gecerliHarcamalar) {
+      const idx = h.yas - p.yas;
+      const i0 = Math.min(Math.floor(idx), veri.length - 1);
+      const i1 = Math.min(i0 + 1, veri.length - 1);
+      const v = veri[i0].baz + (idx - i0) * (veri[i1].baz - veri[i0].baz);
+      const c = el("circle", { cx: xOlcek(h.yas), cy: yOlcek(v), r: 4.5, class: "g-harcama" }, svg);
+      el("title", {}, c).textContent = `${h.ad || "Harcama"} · ${Math.floor(h.yas)} yaş`;
+    }
+    $("#lejantHarcama").classList.toggle("gizli", gecerliHarcamalar.length === 0);
 
     // Gereken birikim noktası + etiket
     const yH = yOlcek(hedefGoster);
@@ -455,7 +650,9 @@
     baslik.className = "ipucu-baslik";
     baslik.textContent = d.yas + " yaş" + (d.yas === sonuc.p.emekYas ? " · emeklilik" : "");
     ipucu.appendChild(baslik);
-    for (const [ad, deger, renk] of [["İyimser", d.iyi, null], ["Baz", d.baz, "var(--mavi)"], ["Kötümser", d.kot, null]]) {
+    const satirlar = [["İyimser", d.iyi, null], ["Baz", d.baz, "var(--mavi)"], ["Kötümser", d.kot, null]];
+    if (d.harcama > 0) satirlar.push(["Planlı harcama (son 1 yıl)", -d.harcama, "var(--pembe)"]);
+    for (const [ad, deger, renk] of satirlar) {
       const satir = document.createElement("div");
       satir.className = "ipucu-satir";
       const sol = document.createElement("span");
@@ -466,7 +663,7 @@
       }
       sol.appendChild(document.createTextNode(ad));
       const sag = document.createElement("b");
-      sag.textContent = para(deger);
+      sag.textContent = (deger < 0 ? "−" : "") + para(Math.abs(deger));
       satir.append(sol, sag);
       ipucu.appendChild(satir);
     }
@@ -521,7 +718,9 @@
     const { p, baz } = sonuc;
     const toplam = goster(baz.emekliBakiye, baz.emekliFiyat);
     const katki = reel ? baz.toplamKatkiReel : baz.toplamKatki;
-    const getiri = toplam - p.birikim - katki;
+    // Emeklilik öncesi planlı harcamalar birikimden çıktı: toplam = birikim + katkı + getiri − harcama
+    const harcanan = reel ? baz.harcamaBirikimReel : baz.harcamaBirikim;
+    const getiri = toplam - p.birikim - katki + harcanan;
     // Gelirler aynı oranda arttığı için eşin katkıdaki payı her yıl sabittir.
     const parcalar = p.esVar
       ? [
@@ -535,11 +734,23 @@
           { ad: "Katkıların", deger: katki, renk: "turuncu" },
           { ad: reel ? "Reel getiri" : "Getiri", deger: getiri, renk: "turkuaz" },
         ];
+    // Harcamalar çubukta yer almaz (eksi kalem), yalnızca lejantta düşülen tutar olarak görünür.
+    if (harcanan > 0) parcalar.push({ ad: "Planlı harcamalar", deger: -harcanan, renk: "pembe" });
     const pozitif = parcalar.filter((x) => x.deger > 0);
     const payda = pozitif.reduce((a, x) => a + x.deger, 0) || 1;
     $("#kaynakToplam").textContent = "toplam " + kisaPara(toplam);
 
     const cubuk = $("#kaynakCubuk");
+    if (toplam <= 0) {
+      // Harcamalar birikimi aşmış: dağılım anlamsız, açığı söyle.
+      cubuk.replaceChildren();
+      cubuk.removeAttribute("aria-label");
+      const bos = document.createElement("p");
+      bos.className = "bos";
+      bos.textContent = `Emekliliğe girerken birikim yok; ${kisaPara(Math.abs(toplam))} açık var. Planlı harcamaları, katkıyı ya da emeklilik yaşını gözden geçir.`;
+      $("#kaynakLejant").replaceChildren(bos);
+      return;
+    }
     const genislik = cubuk.clientWidth || 400;
     cubuk.replaceChildren();
     for (const x of pozitif) {
@@ -593,6 +804,7 @@
       donem.appendChild(r);
       hucre(y.katki ? para(goster(y.katki, y.fiyat)) : "—", y.katki ? "" : "eksi");
       hucre(para(goster(y.getiri, y.fiyat)));
+      hucre(y.harcama ? "−" + para(goster(y.harcama, y.fiyat)) : "—", y.harcama ? "" : "eksi");
       hucre(y.cekim ? "−" + para(goster(y.cekim, y.fiyat)) : "—", y.cekim ? "" : "eksi");
       hucre(para(goster(y.bitis, y.fiyat)));
       parca.appendChild(tr);
@@ -623,6 +835,8 @@
   durumYukle();
   formuDoldur();
   formuBagla();
+  harcamaListesiCiz();
+  harcamaBagla();
   grafikBagla();
   window.addEventListener("hashchange", sayfaGoster);
   hesaplaVeCiz();

@@ -13,6 +13,23 @@
 .es-acik .es-ile { display: block; }
 .es-anahtari { flex-basis: auto !important; }
 
+/* ---------------------------------------------------- planlı harcamalar */
+.hizli-ekle { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 14px; }
+.harcama-listesi { display: flex; flex-direction: column; margin-top: 10px; }
+.harcama-listesi:empty { display: none; }
+.harcama { padding: 14px 0 14px 12px; border-bottom: 1px solid var(--cizgi); box-shadow: inset 3px 0 var(--pembe); }
+.harcama.gecersiz { box-shadow: inset 3px 0 var(--cizgi); }
+.harcama-ust { display: flex; align-items: center; gap: 8px; }
+.harcama-ust input { flex: 1 1 auto; font-weight: 600; }
+.harcama .alan-izgara { padding-top: 10px; }
+.harcama .kredi-ile { display: none; }
+.harcama.kredi .kredi-ile { display: flex; }
+.harcama .alan select { width: 100%; }
+.harcama-ozet { margin: 10px 0 0; }
+.harcama-ozet b { color: var(--yazi); font-weight: 600; font-variant-numeric: tabular-nums; }
+.lejant-harcama { width: 8px; height: 8px; border-radius: 50%; background: var(--pembe); box-shadow: 0 0 0 2px var(--kart); }
+.g-harcama { fill: var(--pembe); stroke: var(--kart); stroke-width: 2; }
+
 /* --------------------------------------------------------------- sonuç */
 .ozet-cumle { margin: 14px 0 4px; font-size: 15px; line-height: 1.5; }
 .ozet-cumle b { font-weight: 650; }

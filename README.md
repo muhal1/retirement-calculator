@@ -12,6 +12,9 @@ kadar gerektiğini ve paranın kaç yaşına kadar yeteceğini hesaplayan statik
   %5–50 arası oranların karşılaştırması (satıra tıklayınca o oran seçilir)
 - Eş ekleme: eşin geliri, birikim oranı ve katkısı ayrı girilir; hesap hane
   toplamıyla yapılır, kaynak çubuğunda senin ve eşinin katkısı ayrı görünür
+- Planlı harcamalar (ev, araba, düğün, ev eşyası, bedelli askerlik…): bugünün fiyatıyla
+  tutar, yaş, peşin ya da kredi (peşinat, vade, aylık faiz); birikimden düşülür,
+  gereken birikim ve gereken katkıya yansır
 - Kötümser / baz / iyimser senaryo bandı, yıllık tablo
 - Girdiler adres çubuğunda tutulur: bağlantıyı paylaşınca aynı hesap açılır
 - Hesap tamamen tarayıcıda yapılır; sunucu, çerez, izleme yok

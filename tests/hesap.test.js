@@ -101,3 +101,61 @@ test("eş eklenince katkılar toplanır, oranlar hane gelirine göre", () => {
   yakin(satir.katki, 20000);
   yakin(satir.emekliBakiye, r.baz.emekliBakiye, 1e-12);
 });
+
+// ------------------------------------------------------------ planlı harcamalar
+const SADE = { yas: 30, emekYas: 40, ufukYas: 50, birikim: 0, aylikKatki: 1000, katkiArtis: 0, getiriBirikim: 0, getiriEmekli: 0, enflasyon: 0, harcama: 0, digerGelir: 0, gelir: 0 };
+
+test("peşin harcama birikimden düşer", () => {
+  const yok = H.hesapla(SADE);
+  const var_ = H.hesapla({ ...SADE, harcamalar: [{ ad: "Araba", tutar: 50000, yas: 35, odeme: "pesin" }] });
+  yakin(yok.baz.emekliBakiye - var_.baz.emekliBakiye, 50000);
+  yakin(var_.baz.harcamaBirikim, 50000);
+  assert.equal(var_.baz.yillar[5].harcama, 50000);
+});
+
+test("faizsiz kredi: toplam ödeme tutara eşit, taksitler vadeye yayılır", () => {
+  const p = H.dogrula({ ...SADE, harcamalar: [{ tutar: 120000, yas: 31, odeme: "kredi", pesinat: 25, vade: 30, faiz: 0 }] }).p;
+  const { cikis, ozet } = H.harcamaPlani(p);
+  yakin(ozet[0].pesinatTutar, 30000);
+  yakin(ozet[0].taksit, 3000);
+  yakin(cikis.reduce((a, b) => a + b, 0), 120000);
+  yakin(cikis[12], 30000); // peşinat 31 yaşında (12. ay)
+  yakin(cikis[13], 3000);
+  yakin(cikis[42], 3000);
+  assert.equal(cikis[43], 0);
+});
+
+test("faizli kredi taksiti anüite formülüne uyar", () => {
+  const t = H.krediTaksiti(100000, 2, 12);
+  yakin(t, (100000 * 0.02) / (1 - Math.pow(1.02, -12)));
+  assert.ok(t * 12 > 100000);
+});
+
+test("harcamalarla da gereken katkı planı tam tutturur", () => {
+  const g = {
+    ...H.VARSAYILAN,
+    harcamalar: [
+      { ad: "Bedelli", tutar: 300000, yas: 31, odeme: "pesin" },
+      { ad: "Ev", tutar: 5000000, yas: 35, odeme: "kredi", pesinat: 20, vade: 120, faiz: 2.5 },
+      { ad: "Araba (emeklilikte)", tutar: 1500000, yas: 65, odeme: "pesin" },
+    ],
+  };
+  const r = H.hesapla(g);
+  const t = H.hesapla({ ...g, aylikKatki: r.gerekenKatki });
+  yakin(t.baz.emekliBakiye, r.hedef, 1e-9);
+  assert.equal(t.baz.bittiAy, null);
+  yakin(t.baz.sonBakiye / r.hedef, 0, 1e-6);
+});
+
+test("plan dışındaki harcama yok sayılır ve uyarı verilir", () => {
+  const r = H.hesapla({ ...SADE, harcamalar: [{ ad: "Eski", tutar: 1000, yas: 20 }] });
+  assert.equal(r.harcamaOzet[0].gecerli, false);
+  assert.ok(r.uyarilar.some((u) => u.includes("Eski")));
+  yakin(r.baz.emekliBakiye, H.hesapla(SADE).baz.emekliBakiye);
+});
+
+test("harcama birikimi aşarsa eksiye düşme yaşı bildirilir", () => {
+  const r = H.hesapla({ ...SADE, harcamalar: [{ ad: "Ev", tutar: 100000, yas: 31 }] });
+  assert.ok(r.baz.eksiYasi >= 31 && r.baz.eksiYasi < 32);
+  assert.ok(r.uyarilar.some((u) => u.includes("eksiye")));
+});

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Emeklilik Hesaplayıcı</title>
 <meta name="description" content="Bugünkü birikimin ve aylık katkınla emeklilikte ne kadar paran olacağını, ne kadar gerektiğini ve paranın kaç yaşına kadar yeteceğini hesapla.">
-<link rel="stylesheet" href="atlas-tema.css?v=4">
-<link rel="stylesheet" href="app.css?v=4">
+<link rel="stylesheet" href="atlas-tema.css?v=5">
+<link rel="stylesheet" href="app.css?v=5">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e7490'/%3E%3Cpath d='M8 22l6-6 4 4 7-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#eef1f6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0b0e13" media="(prefers-color-scheme: dark)">
@@ -107,6 +107,20 @@
           </div>
 
           <div class="kutu">
+            <div class="kutu-baslik"><h2>Planlı harcamalar</h2><span id="harcamaToplam" class="soluk"></span></div>
+            <div class="hizli-ekle" role="group" aria-label="Hızlı harcama ekle">
+              <button class="dugme kucuk" type="button" data-sablon="ev">+ Ev</button>
+              <button class="dugme kucuk" type="button" data-sablon="araba">+ Araba</button>
+              <button class="dugme kucuk" type="button" data-sablon="dugun">+ Düğün</button>
+              <button class="dugme kucuk" type="button" data-sablon="esya">+ Ev eşyası</button>
+              <button class="dugme kucuk" type="button" data-sablon="bedelli">+ Bedelli askerlik</button>
+              <button class="dugme kucuk sessiz" type="button" data-sablon="diger">+ Diğer</button>
+            </div>
+            <div id="harcamaListesi" class="harcama-listesi"></div>
+            <p class="not-kutusu soluk kucuk-yazi alan-notu">Tutarı <b>bugünün fiyatıyla</b> gir; hesap o yaşa kadar enflasyonla büyütür. Peşin ödemeler o ay, kredi taksitleri her ay <b>birikimden</b> düşülür. Krediyi faiziyle gir: taksit sabit kalır, enflasyon onu zamanla eritir.</p>
+          </div>
+
+          <div class="kutu">
             <div class="kutu-baslik"><h2>Varsayımlar</h2><span class="soluk">yıllık %</span></div>
             <div class="alan-izgara">
               <label class="alan"><span>Getiri: birikim dönemi</span><input name="getiriBirikim" type="number" step="0.5" inputmode="decimal"></label>
@@ -173,6 +187,7 @@
             <span><i class="lejant-cizgi"></i>Baz senaryo</span>
             <span><i class="lejant-bant"></i>Kötümser – iyimser</span>
             <span><i class="lejant-nokta"></i>Gereken birikim</span>
+            <span id="lejantHarcama" class="gizli"><i class="lejant-harcama"></i>Planlı harcama</span>
           </div>
           <div id="grafik" class="grafik" tabindex="0" role="img" aria-label="Yaşa göre birikim grafiği. Ayrıntı için Yıllık Tablo sayfasına bak; ok tuşlarıyla yıllar arasında gezebilirsin."></div>
         </div>
@@ -203,7 +218,7 @@
         <div class="tablo-kap">
           <table class="tablo">
             <thead>
-              <tr><th scope="col">Yaş</th><th scope="col">Dönem</th><th scope="col">Katkı</th><th scope="col">Getiri</th><th scope="col">Çekim</th><th scope="col">Yıl sonu bakiye</th></tr>
+              <tr><th scope="col">Yaş</th><th scope="col">Dönem</th><th scope="col">Katkı</th><th scope="col">Getiri</th><th scope="col">Planlı harcama</th><th scope="col">Yaşam çekimi</th><th scope="col">Yıl sonu bakiye</th></tr>
             </thead>
             <tbody id="tabloGovde"></tbody>
           </table>
@@ -226,6 +241,10 @@
         <article class="kart">
           <h2>Emeklilik dönemi</h2>
           <p class="soluk">Her ay bakiye emeklilik getirisi kadar büyür, sonra <b>harcama − diğer gelir</b> farkı çekilir. Bu fark bugünün fiyatlarıyla girilir ve enflasyonla büyütülür. Bakiye yetmediği ilk ay, paranın bittiği yaştır.</p>
+        </article>
+        <article class="kart">
+          <h2>Planlı harcamalar</h2>
+          <p class="soluk">Ev, araba, düğün gibi büyük harcamalar bugünün fiyatıyla girilir ve yapılacakları yaşa kadar enflasyonla büyütülür. Peşin ödeme o ay birikimden düşer. Kredide peşinat o ay, kalan tutar sabit taksitlerle (anüite: <code>A·r / (1 − (1+r)<sup>−n</sup>)</code>, r aylık faiz) sonraki aylarda birikimden düşer. Sabit taksit enflasyonla eridiği için kredinin bugünkü maliyeti, kâğıt üstündeki toplam ödemeden düşük olabilir. Birikim eksiye düşerse açığın sonraki katkılarla kapandığı varsayılır.</p>
         </article>
         <article class="kart">
           <h2>Gereken birikim</h2>
@@ -255,8 +274,8 @@
 
 <div id="grafikIpucu" class="ipucu gizli" role="presentation"></div>
 
-<script src="tema.js?v=4"></script>
-<script src="hesap.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="tema.js?v=5"></script>
+<script src="hesap.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
