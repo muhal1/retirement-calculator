@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="tr" data-tema-anahtari="emeklilik_tema">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emeklilik Hesaplayıcı</title>
+<meta name="description" content="Bugünkü birikimin ve aylık katkınla emeklilikte ne kadar paran olacağını, ne kadar gerektiğini ve paranın kaç yaşına kadar yeteceğini hesapla.">
+<link rel="stylesheet" href="atlas-tema.css">
+<link rel="stylesheet" href="app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e7490'/%3E%3Cpath d='M8 22l6-6 4 4 7-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#eef1f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0e13" media="(prefers-color-scheme: dark)">
+<script>
+  // Stil boyanmadan önce çalışır; aksi hâlde koyu temada beyaz bir çakma olur.
+  try {
+    var k = document.documentElement.getAttribute("data-tema-anahtari") || "atlas_tema";
+    var t = localStorage.getItem(k);
+    if (t === "acik" || t === "koyu") document.documentElement.setAttribute("data-tema", t);
+  } catch (e) {}
+</script>
+</head>
+<body>
+
+<div class="atlas-kabuk">
+  <div class="mobil-menu-perdesi gizli"></div>
+
+  <aside class="atlas-menu" aria-label="Ana gezinme">
+    <div class="atlas-menu-ust">
+      <div class="atlas-menu-marka">
+        <span class="marka-yazi"><span class="marka-ikon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l5-5 3.5 3.5L20 8"/></svg></span><b>Emeklilik</b>Planı</span>
+      </div>
+    </div>
+    <button class="atlas-menu-dugmesi" type="button" data-menu-daralt aria-expanded="true" aria-label="Menüyü daralt" title="Menüyü daralt">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <nav class="atlas-nav" aria-label="Bölümler">
+      <a href="#hesap" data-sayfa="hesap" title="Hesaplayıcı"><span class="atlas-nav-ikon" aria-hidden="true">▦</span><span class="atlas-nav-metin">Hesaplayıcı</span></a>
+      <a href="#tablo" data-sayfa="tablo" title="Yıllık Tablo"><span class="atlas-nav-ikon" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 9v11"/></svg></span><span class="atlas-nav-metin">Yıllık Tablo</span></a>
+      <a href="#yontem" data-sayfa="yontem" title="Yöntem"><span class="atlas-nav-ikon" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6M12 17h.01"/></svg></span><span class="atlas-nav-metin">Yöntem</span></a>
+    </nav>
+    <div class="atlas-menu-alt">
+      <span class="atlas-nav-ikon soluk" aria-hidden="true">ⓘ</span>
+      <span class="menu-dar-gizle atlas-nav-metin soluk kucuk-yazi">Yatırım tavsiyesi değildir.</span>
+    </div>
+  </aside>
+
+  <div class="atlas-icerik">
+    <button class="atlas-mobil-ac dugme" type="button" data-menu-mobil-ac aria-expanded="false" aria-label="Menüyü aç">☰ <span>Menü</span></button>
+
+    <header class="ust">
+      <div class="ust-sol">
+        <h1 id="sayfaBasligi">Emeklilik Hesaplayıcı</h1>
+        <div class="ust-bilgi">
+          <span id="paraKipiRozet" class="rozet">—</span>
+          <span class="soluk">Tutarlar ₺ · Hesap tarayıcında yapılır, veri gönderilmez.</span>
+        </div>
+      </div>
+      <div class="ust-sag">
+        <button class="dugme tema-dugmesi" type="button" data-tema-dugmesi aria-label="Tema değiştir"></button>
+        <label class="onay ust-onay"><input type="checkbox" id="reelKip" checked> Bugünün parasıyla</label>
+        <button id="baglantiKopyala" class="dugme" type="button" title="Girdilerinle birlikte bu hesabın bağlantısını kopyalar">⧉ Bağlantıyı kopyala</button>
+        <button id="sifirla" class="dugme sessiz" type="button">Sıfırla</button>
+      </div>
+    </header>
+
+    <div id="uyari" class="uyari gizli" role="status"></div>
+
+    <!-- =========================== HESAPLAYICI =========================== -->
+    <main id="hesapSayfasi" class="duzen" data-sayfa-icerik="hesap" tabindex="-1">
+      <section class="sutun sol" aria-label="Girdiler">
+        <form id="girdiFormu" class="girdiler" novalidate onsubmit="return false">
+          <div class="kutu">
+            <div class="kutu-baslik"><h2>Sen</h2><span class="soluk">yıl</span></div>
+            <div class="alan-izgara">
+              <label class="alan"><span>Şimdiki yaşın</span><input name="yas" type="number" min="16" max="90" step="1" inputmode="numeric"></label>
+              <label class="alan"><span>Emeklilik yaşı</span><input name="emekYas" type="number" min="17" max="100" step="1" inputmode="numeric"></label>
+              <label class="alan"><span>Plan ufku (yaş)</span><input name="ufukYas" type="number" min="18" max="110" step="1" inputmode="numeric" title="Paranın en az bu yaşa kadar yetmesini istiyorsun"></label>
+            </div>
+          </div>
+
+          <div class="kutu">
+            <div class="kutu-baslik"><h2>Birikim</h2><span class="soluk">₺</span></div>
+            <div class="alan-izgara">
+              <label class="alan"><span>Mevcut birikim</span><input name="birikim" type="text" inputmode="decimal" data-para autocomplete="off"></label>
+              <label class="alan"><span>Aylık katkı</span><input name="aylikKatki" type="text" inputmode="decimal" data-para autocomplete="off"></label>
+              <label class="alan"><span>Katkının yıllık artışı (%)</span><input name="katkiArtis" type="number" step="0.5" inputmode="decimal" title="Katkını her yıl bu oranda artırırsın; enflasyona eşitlersen reel katkın sabit kalır"></label>
+            </div>
+          </div>
+
+          <div class="kutu">
+            <div class="kutu-baslik"><h2>Varsayımlar</h2><span class="soluk">yıllık %</span></div>
+            <div class="alan-izgara">
+              <label class="alan"><span>Getiri: birikim dönemi</span><input name="getiriBirikim" type="number" step="0.5" inputmode="decimal"></label>
+              <label class="alan"><span>Getiri: emeklilik dönemi</span><input name="getiriEmekli" type="number" step="0.5" inputmode="decimal" title="Emeklilikte genellikle daha temkinli bir portföy, dolayısıyla daha düşük getiri"></label>
+              <label class="alan"><span>Enflasyon</span><input name="enflasyon" type="number" step="0.5" inputmode="decimal"></label>
+              <label class="alan"><span>Senaryo aralığı (± puan)</span><input name="senaryoFark" type="number" min="0" max="50" step="0.5" inputmode="decimal" title="Kötümser ve iyimser senaryoda getiri bu kadar puan düşük/yüksek alınır"></label>
+            </div>
+          </div>
+
+          <div class="kutu">
+            <div class="kutu-baslik"><h2>Emeklilikte</h2><span class="soluk">aylık, bugünün ₺'si</span></div>
+            <div class="alan-izgara">
+              <label class="alan"><span>Aylık harcama</span><input name="harcama" type="text" inputmode="decimal" data-para autocomplete="off"></label>
+              <label class="alan"><span>Diğer aylık gelir</span><input name="digerGelir" type="text" inputmode="decimal" data-para autocomplete="off" title="SGK emekli maaşı, kira geliri vb. Enflasyonla birlikte arttığı varsayılır"></label>
+            </div>
+            <p class="not-kutusu soluk kucuk-yazi alan-notu">Harcama ve gelir <b>bugünün fiyatlarıyla</b> girilir; hesap bunları enflasyonla büyütür. Birikimden yalnızca aradaki fark çekilir.</p>
+          </div>
+        </form>
+      </section>
+
+      <section class="sutun sag" aria-label="Sonuçlar">
+        <div class="kutu">
+          <div class="kutu-baslik">
+            <h2>Sonuç</h2>
+            <span id="durumRozet" class="rozet">—</span>
+          </div>
+          <p id="ozetCumle" class="ozet-cumle" aria-live="polite"></p>
+          <dl class="istatistikler sonuc-izgara">
+            <div><dt>Emeklilikteki birikim</dt><dd id="sBirikim" class="vurgu">—</dd></div>
+            <div><dt>Gereken birikim</dt><dd id="sHedef">—</dd></div>
+            <div><dt id="sFarkEtiket">Fark</dt><dd id="sFark">—</dd></div>
+            <div><dt>Gereken aylık katkı</dt><dd id="sGerekenKatki">—</dd></div>
+            <div><dt>Sürdürülebilir harcama</dt><dd id="sSurdur">—</dd></div>
+            <div><dt>Para yetiyor</dt><dd id="sBitis">—</dd></div>
+          </dl>
+          <p id="sonucNot" class="soluk sonuc-not"></p>
+        </div>
+
+        <div class="kutu">
+          <div class="kutu-baslik">
+            <h2>Birikimin seyri</h2>
+            <span id="grafikBirim" class="soluk"></span>
+          </div>
+          <div class="lejant" aria-hidden="true">
+            <span><i class="lejant-cizgi"></i>Baz senaryo</span>
+            <span><i class="lejant-bant"></i>Kötümser – iyimser</span>
+            <span><i class="lejant-nokta"></i>Gereken birikim</span>
+          </div>
+          <div id="grafik" class="grafik" tabindex="0" role="img" aria-label="Yaşa göre birikim grafiği. Ayrıntı için Yıllık Tablo sayfasına bak; ok tuşlarıyla yıllar arasında gezebilirsin."></div>
+        </div>
+
+        <div class="kutu">
+          <div class="kutu-baslik">
+            <h2>Emeklilikteki birikimin kaynağı</h2>
+            <span id="kaynakToplam" class="soluk"></span>
+          </div>
+          <div id="kaynakCubuk" class="kaynak-cubuk" role="img"></div>
+          <div id="kaynakLejant" class="kaynak-lejant"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- =========================== YILLIK TABLO =========================== -->
+    <main id="tabloSayfasi" class="atlas-sayfa gizli" data-sayfa-icerik="tablo" tabindex="-1">
+      <div class="atlas-sayfa-baslik">
+        <p class="atlas-eyebrow">Ayrıntı</p>
+        <h1>Yıllık Tablo</h1>
+        <p>Baz senaryoda her yaş için katkı, getiri, çekim ve yıl sonu bakiyesi.</p>
+      </div>
+      <div class="kart liste-karti">
+        <div class="kart-baslik">
+          <h2>Baz senaryo</h2>
+          <span id="tabloBirim" class="soluk"></span>
+        </div>
+        <div class="tablo-kap">
+          <table class="tablo">
+            <thead>
+              <tr><th scope="col">Yaş</th><th scope="col">Dönem</th><th scope="col">Katkı</th><th scope="col">Getiri</th><th scope="col">Çekim</th><th scope="col">Yıl sonu bakiye</th></tr>
+            </thead>
+            <tbody id="tabloGovde"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+
+    <!-- =========================== YÖNTEM =========================== -->
+    <main id="yontemSayfasi" class="atlas-sayfa gizli" data-sayfa-icerik="yontem" tabindex="-1">
+      <div class="atlas-sayfa-baslik">
+        <p class="atlas-eyebrow">Nasıl hesaplanıyor</p>
+        <h1>Yöntem</h1>
+        <p>Hesap tamamen tarayıcında, aylık adımlarla yapılır.</p>
+      </div>
+      <div class="kart-izgara yontem">
+        <article class="kart">
+          <h2>Birikim dönemi</h2>
+          <p class="soluk">Her ay bakiye getiri kadar büyür ve aylık katkın eklenir. Katkın her yıl başında belirlediğin oranda artar. Yıllık oranlar aylığa bileşik çevrilir: <code>(1 + r)<sup>1/12</sup> − 1</code>.</p>
+        </article>
+        <article class="kart">
+          <h2>Emeklilik dönemi</h2>
+          <p class="soluk">Her ay bakiye emeklilik getirisi kadar büyür, sonra <b>harcama − diğer gelir</b> farkı çekilir. Bu fark bugünün fiyatlarıyla girilir ve enflasyonla büyütülür. Bakiye yetmediği ilk ay, paranın bittiği yaştır.</p>
+        </article>
+        <article class="kart">
+          <h2>Gereken birikim</h2>
+          <p class="soluk">Emeklilikten plan ufkuna kadar tüm çekimlerin emeklilik getirisiyle iskonto edilmiş bugünkü değeri. Emeklilik günü bu kadar paran varsa, ufukta bakiye tam sıfıra iner.</p>
+        </article>
+        <article class="kart">
+          <h2>Gereken aylık katkı</h2>
+          <p class="soluk">Mevcut birikiminle birlikte emeklilikte tam gereken birikime ulaştıran <b>ilk yıl</b> aylık katkısı. Sonraki yıllarda katkı artış oranınla büyür.</p>
+        </article>
+        <article class="kart">
+          <h2>Sürdürülebilir harcama</h2>
+          <p class="soluk">Baz senaryodaki birikiminin plan ufkuna kadar taşıyabileceği en yüksek aylık harcama (diğer gelirin dahil), bugünün parasıyla.</p>
+        </article>
+        <article class="kart">
+          <h2>Bugünün parası</h2>
+          <p class="soluk">Nominal tutar, o tarihteki fiyat düzeyine bölünür: <code>nominal / (1 + enflasyon)<sup>yıl</sup></code>. Yüksek enflasyonda nominal rakamlar yanıltıcı olduğu için varsayılan budur.</p>
+        </article>
+      </div>
+      <div class="uyari yontem-uyari"><b>Sınırlar.</b> Getiri ve enflasyon her yıl sabit varsayılır; gerçekte dalgalanırlar. Vergi, komisyon, BES devlet katkısı ve SGK emeklilik şartları hesaba katılmaz. Senaryo aralığı belirsizliği yalnızca kabaca gösterir. Bu araç yatırım tavsiyesi değildir.</div>
+    </main>
+  </div>
+</div>
+
+<div id="grafikIpucu" class="ipucu gizli" role="presentation"></div>
+
+<script src="tema.js"></script>
+<script src="hesap.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

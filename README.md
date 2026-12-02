@@ -1,0 +1,45 @@
+# Emeklilik Hesaplayıcı
+
+Bugünkü birikimin ve aylık katkınla emeklilikte ne kadar paran olacağını, ne
+kadar gerektiğini ve paranın kaç yaşına kadar yeteceğini hesaplayan statik site.
+
+**Canlı:** https://muhal1.github.io/retirement-calculator/
+
+- Birikim ve emeklilik dönemleri için ayrı getiri, enflasyon ve yıllık katkı artışı
+- Tutarlar bugünün parasıyla (reel) ya da nominal
+- Gereken birikim, gereken aylık katkı, sürdürülebilir aylık harcama, paranın bittiği yaş
+- Kötümser / baz / iyimser senaryo bandı, yıllık tablo
+- Girdiler adres çubuğunda tutulur: bağlantıyı paylaşınca aynı hesap açılır
+- Hesap tamamen tarayıcıda yapılır; sunucu, çerez, izleme yok
+
+Arayüz, [CRN Atlas](https://github.com/muhal1/crn-atlas) tasarım dilini kullanır
+(`atlas-tema.css`, `tema.js`); açık, koyu ve sistem teması.
+
+## Dosyalar
+
+| Dosya | Ne |
+|---|---|
+| `index.html` | Sayfa iskeleti: hesaplayıcı, yıllık tablo, yöntem |
+| `hesap.js` | Saf hesap motoru (DOM'suz; tarayıcı ve Node'da çalışır) |
+| `app.js` | Arayüz: form, sonuçlar, SVG grafik, tablo, sayfa geçişi |
+| `app.css` | Projeye özgü stiller (yalnızca tema token'ları) |
+| `atlas-tema.css`, `tema.js` | CRN Atlas tasarım sistemi |
+| `tests/hesap.test.js` | Hesap motoru testleri |
+
+## Yerelde çalıştırma
+
+Derleme yok; `index.html`'i tarayıcıda aç. Testler:
+
+```
+node --test tests/hesap.test.js
+```
+
+## Yöntem
+
+Aylık adımlı simülasyon. Birikim döneminde bakiye getiriyle büyür ve katkı
+eklenir (katkı her yıl başında artış oranıyla büyür). Emeklilikte bakiye
+emeklilik getirisiyle büyür ve *harcama − diğer gelir* farkı enflasyonla
+büyütülerek çekilir. Ayrıntılar sitedeki **Yöntem** sayfasında.
+
+Getiri ve enflasyon sabit varsayılır; vergi, komisyon, BES devlet katkısı ve
+SGK emeklilik şartları hesaba katılmaz. **Yatırım tavsiyesi değildir.**

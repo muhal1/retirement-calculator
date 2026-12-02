@@ -1,0 +1,87 @@
+/* Emeklilik Hesaplayıcı — projeye özgü stiller. Yalnızca atlas-tema.css token'ları. */
+
+/* ------------------------------------------------------------- girdiler */
+.girdiler { display: flex; flex-direction: column; gap: 28px; }
+.alan-izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 14px 16px; padding-top: 14px; }
+.alan-izgara .alan input { width: 100%; font-variant-numeric: tabular-nums; }
+.alan-notu { margin: 14px 0 0; }
+.ust-onay { flex-basis: auto !important; padding: 0 6px; }
+
+/* --------------------------------------------------------------- sonuç */
+.ozet-cumle { margin: 14px 0 4px; font-size: 15px; line-height: 1.5; }
+.ozet-cumle b { font-weight: 650; }
+.sonuc-izgara { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 22px; padding-top: 14px; }
+.sonuc-izgara dd { overflow-wrap: anywhere; }
+.sonuc-not { margin: 14px 0 0; }
+@media (max-width: 560px) { .sonuc-izgara { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* --------------------------------------------------------------- grafik */
+.lejant { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 12px 0 4px; font-size: 12px; color: var(--soluk); }
+.lejant span { display: inline-flex; align-items: center; gap: 7px; }
+.lejant-cizgi { width: 16px; height: 2px; border-radius: 2px; background: var(--mavi); }
+.lejant-bant { width: 14px; height: 10px; border-radius: 3px; background: color-mix(in srgb, var(--mavi) 22%, transparent); }
+.lejant-nokta { width: 8px; height: 8px; border-radius: 50%; background: var(--turuncu); box-shadow: 0 0 0 2px var(--kart); }
+
+.grafik { position: relative; width: 100%; height: 300px; margin-top: 4px; touch-action: pan-y; }
+.grafik:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 4px; border-radius: 4px; }
+.grafik svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.g-izgara { stroke: var(--cizgi); stroke-width: 1; shape-rendering: crispEdges; }
+.g-eksen-yazi { fill: var(--soluk); font-size: 11px; font-variant-numeric: tabular-nums; }
+.g-bant { fill: color-mix(in srgb, var(--mavi) 14%, transparent); }
+.g-cizgi { fill: none; stroke: var(--mavi); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.g-emeklilik { stroke: var(--soluk); stroke-width: 1; stroke-dasharray: 3 4; }
+.g-emeklilik-yazi { fill: var(--soluk); font-size: 11px; }
+.g-hedef { fill: var(--turuncu); stroke: var(--kart); stroke-width: 2; }
+.g-hedef-yazi { fill: var(--yazi); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--kart); stroke-width: 4px; stroke-linejoin: round; }
+.g-imlec { stroke: var(--soluk); stroke-width: 1; }
+.g-imlec-nokta { fill: var(--mavi); stroke: var(--kart); stroke-width: 2; }
+.g-sifir { stroke: var(--soluk); stroke-width: 1; opacity: .6; }
+
+.ipucu-baslik { font-weight: 650; font-size: 13px; margin-bottom: 6px; }
+.ipucu-satir { display: flex; justify-content: space-between; gap: 14px; padding: 2px 0; color: var(--soluk); }
+.ipucu-satir b { color: var(--yazi); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ipucu-satir i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; vertical-align: 0; }
+
+/* -------------------------------------------------- kaynak (segmentli çubuk) */
+.kaynak-cubuk { display: flex; gap: 2px; height: 28px; margin-top: 16px; }
+.kaynak-parca {
+  display: flex; align-items: center; min-width: 0; padding: 0 8px;
+  border-radius: 4px; color: var(--vurgu-yazi); font-size: 11.5px; font-weight: 600;
+  font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden;
+}
+.kaynak-parca.mavi { background: var(--mavi); }
+.kaynak-parca.turuncu { background: var(--turuncu); }
+.kaynak-parca.turkuaz { background: var(--turkuaz); }
+.kaynak-lejant { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 12px; font-size: 12.5px; }
+.kaynak-lejant span { display: inline-flex; align-items: center; gap: 7px; color: var(--soluk); }
+.kaynak-lejant b { color: var(--yazi); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* --------------------------------------------------------------- tablo */
+.tablo-kap { overflow-x: auto; max-height: min(70vh, 760px); }
+.tablo { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.tablo th {
+  position: sticky; top: 0; z-index: 1;
+  padding: 11px 22px; background: var(--kart-2); border-bottom: 1px solid var(--cizgi);
+  color: var(--soluk); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+  text-align: right; white-space: nowrap;
+}
+.tablo td { padding: 10px 22px; border-bottom: 1px solid var(--cizgi); text-align: right; white-space: nowrap; }
+.tablo th:nth-child(-n+2), .tablo td:nth-child(-n+2) { text-align: left; }
+.tablo tbody tr:hover td { background: var(--kart-2); }
+.tablo tbody tr:last-child td { border-bottom: 0; }
+.tablo tr.emeklilik-basi td:first-child { box-shadow: inset 3px 0 var(--vurgu); }
+.tablo tr.emeklilik-basi td { background: color-mix(in srgb, var(--vurgu) 8%, var(--kart)); }
+.tablo tr.tukendi td { color: var(--soluk); }
+.tablo tr.tukendi td:first-child { box-shadow: inset 3px 0 var(--kirmizi); }
+.tablo .eksi { color: var(--soluk); }
+
+/* --------------------------------------------------------------- yöntem */
+.yontem .kart p { margin: 0; line-height: 1.6; }
+.yontem code { padding: 1px 6px; border-radius: 5px; background: var(--kart-2); color: var(--yazi); font-size: 12px; }
+.yontem-uyari { margin: 20px 0 0; }
+
+@media (max-width: 650px) {
+  .ust-onay { flex-basis: auto !important; }
+  .tablo th, .tablo td { padding-inline: 14px; }
+  .grafik { height: 260px; }
+}
