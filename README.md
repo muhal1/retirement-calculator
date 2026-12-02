@@ -36,6 +36,12 @@ Derleme yok; `index.html`'i tarayıcıda aç. Testler:
 node --test tests/hesap.test.js
 ```
 
+## Yayınlama
+
+`main`'e push edilen her şey GitHub Pages'e çıkar. GitHub Pages dosyaları 10 dakika
+önbellekte tuttuğu için **CSS/JS değiştiğinde `index.html`'deki `?v=` sayısını
+artır**; yoksa tarayıcılar yeni HTML'i eski JS ile çalıştırabilir.
+
 ## Yöntem
 
 Aylık adımlı simülasyon. Birikim döneminde bakiye getiriyle büyür ve katkı
