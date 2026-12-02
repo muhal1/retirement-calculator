@@ -8,6 +8,8 @@ kadar gerektiğini ve paranın kaç yaşına kadar yeteceğini hesaplayan statik
 - Birikim ve emeklilik dönemleri için ayrı getiri, enflasyon ve yıllık katkı artışı
 - Tutarlar bugünün parasıyla (reel) ya da nominal
 - Gereken birikim, gereken aylık katkı, sürdürülebilir aylık harcama, paranın bittiği yaş
+- Aylık net gelir ve birikim oranı: gelirinin yüzde kaçını biriktirmen gerektiği ve
+  %5–50 arası oranların karşılaştırması (satıra tıklayınca o oran seçilir)
 - Kötümser / baz / iyimser senaryo bandı, yıllık tablo
 - Girdiler adres çubuğunda tutulur: bağlantıyı paylaşınca aynı hesap açılır
 - Hesap tamamen tarayıcıda yapılır; sunucu, çerez, izleme yok

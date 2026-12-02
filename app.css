@@ -12,6 +12,7 @@
 .ozet-cumle b { font-weight: 650; }
 .sonuc-izgara { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 22px; padding-top: 14px; }
 .sonuc-izgara dd { overflow-wrap: anywhere; }
+.sonuc-izgara > div { align-content: start; }
 .sonuc-not { margin: 14px 0 0; }
 @media (max-width: 560px) { .sonuc-izgara { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
@@ -74,6 +75,23 @@
 .tablo tr.tukendi td { color: var(--soluk); }
 .tablo tr.tukendi td:first-child { box-shadow: inset 3px 0 var(--kirmizi); }
 .tablo .eksi { color: var(--soluk); }
+
+/* ----------------------------------------------------- oran karşılaştırması */
+.gorunmez { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.oran-kap { max-height: none; margin-top: 4px; }
+.tablo.kompakt th { padding: 10px 10px; background: transparent; }
+.tablo.kompakt td { padding: 9px 10px; }
+.tablo.kompakt th:first-child, .tablo.kompakt td:first-child { padding-left: 9px; }
+.tablo.kompakt th:nth-child(2), .tablo.kompakt td:nth-child(2) { text-align: right; }
+.oran-tablosu tbody tr { cursor: pointer; }
+.oran-tablosu tbody tr:focus-visible { outline: 2px solid var(--vurgu); outline-offset: -2px; }
+.oran-tablosu tr.secili td { background: color-mix(in srgb, var(--vurgu) 8%, var(--kart)); }
+.oran-tablosu tr.secili td:first-child { box-shadow: inset 3px 0 var(--vurgu); }
+.oran-tablosu tr.gereken td:first-child { box-shadow: inset 3px 0 var(--yesil); }
+.oran-tablosu td:first-child { font-weight: 650; }
+.oran-tablosu .rozet { margin-left: 6px; padding: 0 7px; font-size: 10.5px; font-weight: 500; }
+.oran-tablosu .yetmiyor { color: var(--soluk); }
+.istatistik-alt { display: block; margin-top: 2px; color: var(--soluk); font-size: 12px; font-weight: 400; }
 
 /* --------------------------------------------------------------- yöntem */
 .yontem .kart p { margin: 0; line-height: 1.6; }

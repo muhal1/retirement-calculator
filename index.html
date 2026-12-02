@@ -79,12 +79,15 @@
           </div>
 
           <div class="kutu">
-            <div class="kutu-baslik"><h2>Birikim</h2><span class="soluk">₺</span></div>
+            <div class="kutu-baslik"><h2>Gelir ve birikim</h2><span class="soluk">₺</span></div>
             <div class="alan-izgara">
-              <label class="alan"><span>Mevcut birikim</span><input name="birikim" type="text" inputmode="decimal" data-para autocomplete="off"></label>
+              <label class="alan"><span>Aylık net gelir</span><input name="gelir" type="text" inputmode="decimal" data-para autocomplete="off" title="Elinize geçen aylık gelir. Boş bırakırsan oran hesapları kapanır"></label>
+              <label class="alan"><span>Birikim oranı (%)</span><input name="birikimOrani" type="number" min="0" max="100" step="1" inputmode="decimal" title="Gelirinin yüzde kaçını biriktiriyorsun"></label>
               <label class="alan"><span>Aylık katkı</span><input name="aylikKatki" type="text" inputmode="decimal" data-para autocomplete="off"></label>
-              <label class="alan"><span>Katkının yıllık artışı (%)</span><input name="katkiArtis" type="number" step="0.5" inputmode="decimal" title="Katkını her yıl bu oranda artırırsın; enflasyona eşitlersen reel katkın sabit kalır"></label>
+              <label class="alan"><span>Mevcut birikim</span><input name="birikim" type="text" inputmode="decimal" data-para autocomplete="off"></label>
+              <label class="alan"><span>Gelir ve katkı yıllık artışı (%)</span><input name="katkiArtis" type="number" step="0.5" inputmode="decimal" title="Gelirin ve katkın her yıl bu oranda artar; enflasyona eşitlersen reel katkın sabit kalır"></label>
             </div>
+            <p class="soluk kucuk-yazi alan-notu">Oranı ya da tutarı değiştir; diğeri kendiliğinden güncellenir.</p>
           </div>
 
           <div class="kutu">
@@ -103,6 +106,7 @@
               <label class="alan"><span>Aylık harcama</span><input name="harcama" type="text" inputmode="decimal" data-para autocomplete="off"></label>
               <label class="alan"><span>Diğer aylık gelir</span><input name="digerGelir" type="text" inputmode="decimal" data-para autocomplete="off" title="SGK emekli maaşı, kira geliri vb. Enflasyonla birlikte arttığı varsayılır"></label>
             </div>
+            <p id="yasamNotu" class="soluk kucuk-yazi alan-notu"></p>
             <p class="not-kutusu soluk kucuk-yazi alan-notu">Harcama ve gelir <b>bugünün fiyatlarıyla</b> girilir; hesap bunları enflasyonla büyütür. Birikimden yalnızca aradaki fark çekilir.</p>
           </div>
         </form>
@@ -124,6 +128,24 @@
             <div><dt>Para yetiyor</dt><dd id="sBitis">—</dd></div>
           </dl>
           <p id="sonucNot" class="soluk sonuc-not"></p>
+        </div>
+
+        <div class="kutu">
+          <div class="kutu-baslik">
+            <h2>Gelirinin ne kadarını biriktirmelisin?</h2>
+            <span id="oranBaslik" class="soluk"></span>
+          </div>
+          <div id="oranBos" class="bos gizli">Bu karşılaştırma için aylık net gelirini gir.</div>
+          <div id="oranKap" class="tablo-kap oran-kap">
+            <table class="tablo kompakt oran-tablosu">
+              <caption class="gorunmez">Birikim oranına göre emeklilik sonuçları. Bir satıra tıklayınca o oran seçilir.</caption>
+              <thead>
+                <tr><th scope="col">Oran</th><th scope="col">Aylık katkı</th><th scope="col">Emeklilikte</th><th scope="col">Sürdürülebilir harcama</th><th scope="col">Yetiyor</th></tr>
+              </thead>
+              <tbody id="oranGovde"></tbody>
+            </table>
+          </div>
+          <p id="oranNot" class="soluk sonuc-not"></p>
         </div>
 
         <div class="kutu">
@@ -196,6 +218,10 @@
         <article class="kart">
           <h2>Gereken aylık katkı</h2>
           <p class="soluk">Mevcut birikiminle birlikte emeklilikte tam gereken birikime ulaştıran <b>ilk yıl</b> aylık katkısı. Sonraki yıllarda katkı artış oranınla büyür.</p>
+        </article>
+        <article class="kart">
+          <h2>Birikim oranı</h2>
+          <p class="soluk">Aylık katkının net gelirine oranı. Gelirin ve katkın her yıl aynı oranda arttığı varsayılır, bu yüzden oran sabit kalır. Gereken oran, gereken aylık katkının gelirine bölünmesidir.</p>
         </article>
         <article class="kart">
           <h2>Sürdürülebilir harcama</h2>

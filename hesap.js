@@ -18,6 +18,7 @@
     emekYas: 60,
     ufukYas: 90,
     birikim: 250000,
+    gelir: 50000, // aylık net gelir; 0 = girilmedi (oran hesapları kapalı)
     aylikKatki: 10000,
     katkiArtis: 25,
     getiriBirikim: 32,
@@ -33,6 +34,7 @@
     emekYas: [17, 100],
     ufukYas: [18, 110],
     birikim: [0, 1e13],
+    gelir: [0, 1e11],
     aylikKatki: [0, 1e11],
     katkiArtis: [-50, 200],
     getiriBirikim: [-50, 300],
@@ -186,6 +188,8 @@
     return {
       p,
       uyarilar,
+      oran: p.gelir > 0 ? (p.aylikKatki / p.gelir) * 100 : null, // gelirin yüzde kaçı biriktiriliyor
+      gerekenOran: p.gelir > 0 && gerekenKatki !== null ? (gerekenKatki / p.gelir) * 100 : null,
       baz,
       kotumser,
       iyimser,
@@ -198,7 +202,30 @@
     };
   }
 
-  const api = { VARSAYILAN, SINIR, ayliga, dogrula, simuleEt, hesapla, birimBugunkuDeger, birimKatkiGelecekDegeri };
+  /**
+   * "Gelirimin %X'ini biriktirsem ne olur?" — her oran için baz senaryo özeti.
+   * Gelir girilmemişse boş dizi döner.
+   */
+  function oranTaramasi(ham, oranlar) {
+    const { p } = dogrula(ham);
+    if (!(p.gelir > 0)) return [];
+    const pvBirim = birimBugunkuDeger(p);
+    return oranlar.map((oran) => {
+      const katki = (p.gelir * oran) / 100;
+      const s = simuleEt({ ...p, aylikKatki: katki }, 0);
+      return {
+        oran,
+        katki,
+        emekliBakiye: s.emekliBakiye,
+        emekliFiyat: s.emekliFiyat,
+        surdurulebilirHarcama: (pvBirim > 0 ? s.emekliBakiye / pvBirim : 0) + p.digerGelir,
+        bitisYasi: s.bitisYasi,
+        hedefteMi: s.bittiAy === null,
+      };
+    });
+  }
+
+  const api = { VARSAYILAN, SINIR, ayliga, dogrula, simuleEt, hesapla, oranTaramasi, birimBugunkuDeger, birimKatkiGelecekDegeri };
   if (typeof module === "object" && module.exports) module.exports = api;
   else kok.Hesap = api;
 })(typeof window !== "undefined" ? window : globalThis);

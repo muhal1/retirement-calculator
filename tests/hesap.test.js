@@ -50,3 +50,31 @@ test("iyimser ≥ baz ≥ kötümser", () => {
   assert.ok(r.iyimser.emekliBakiye > r.baz.emekliBakiye);
   assert.ok(r.baz.emekliBakiye > r.kotumser.emekliBakiye);
 });
+
+test("birikim oranı ve gereken oran gelire göre hesaplanır", () => {
+  const r = H.hesapla({ ...H.VARSAYILAN, gelir: 50000, aylikKatki: 10000 });
+  yakin(r.oran, 20);
+  yakin(r.gerekenOran, (r.gerekenKatki / 50000) * 100);
+  // Gereken oranla biriktirince plan tam tutar
+  const t = H.hesapla({ ...H.VARSAYILAN, gelir: 50000, aylikKatki: (50000 * r.gerekenOran) / 100 });
+  yakin(t.baz.emekliBakiye, t.hedef, 1e-9);
+});
+
+test("gelir girilmezse oran hesapları kapalı", () => {
+  const r = H.hesapla({ ...H.VARSAYILAN, gelir: 0 });
+  assert.equal(r.oran, null);
+  assert.equal(r.gerekenOran, null);
+  assert.deepEqual(H.oranTaramasi({ ...H.VARSAYILAN, gelir: 0 }, [10, 20]), []);
+});
+
+test("oran taraması: oran arttıkça birikim ve sürdürülebilir harcama artar", () => {
+  const satirlar = H.oranTaramasi(H.VARSAYILAN, [5, 10, 20, 40]);
+  assert.equal(satirlar.length, 4);
+  for (let i = 1; i < satirlar.length; i++) {
+    assert.ok(satirlar[i].emekliBakiye > satirlar[i - 1].emekliBakiye);
+    assert.ok(satirlar[i].surdurulebilirHarcama > satirlar[i - 1].surdurulebilirHarcama);
+  }
+  // Mevcut orandaki satır, ana hesapla aynı sonucu verir
+  const [yirmi] = H.oranTaramasi(H.VARSAYILAN, [20]);
+  yakin(yirmi.emekliBakiye, H.hesapla(H.VARSAYILAN).baz.emekliBakiye, 1e-12);
+});

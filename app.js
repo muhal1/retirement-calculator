@@ -15,6 +15,9 @@
   const kisaPara = (x) => (Math.abs(x) < 1e6 ? tamFmt.format(Math.round(x)) : kisaFmt.format(x)) + " ₺";
   const yuzde = (x) => "%" + new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 }).format(x);
   const yasYazi = (y) => Math.floor(y) + " yaş";
+  const oranYazi = (x) => "%" + x.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+  // Gereken oran yukarı yuvarlanır: aşağı yuvarlanan oran hedefin hemen altında kalır.
+  const yukariOran = (x) => Math.ceil(x * 10 - 1e-9) / 10;
 
   function paraCoz(metin) {
     const temiz = String(metin).replace(/[^\d,]/g, "").replace(",", ".");
@@ -28,6 +31,7 @@
   /* ------------------------------------------------------------ durum */
   let girdiler = { ...H.VARSAYILAN };
   let reel = true;
+  let oran = 20; // gelirin biriktirilen yüzdesi; gelir girilince aylık katkıyı belirler
   let sonuc = null;
   let imlecIndeks = null;
 
@@ -46,6 +50,19 @@
       }
       if (url.get("reel") === "0" || kaynak.reel === false) reel = false;
     }
+    oranHesapla();
+  }
+
+  /** Oranı mevcut gelir ve katkıdan türetir (gelir yoksa son oran korunur). */
+  function oranHesapla() {
+    if (girdiler.gelir > 0) oran = Math.round((girdiler.aylikKatki / girdiler.gelir) * 1000) / 10;
+  }
+
+  /** Odaktaki alana dokunmadan bir alanın görünen değerini günceller. */
+  function alanYaz(ad, deger) {
+    const alan = $(`#girdiFormu [name="${ad}"]`);
+    if (!alan || alan === document.activeElement) return;
+    alan.value = alan.hasAttribute("data-para") ? tamFmt.format(deger) : String(deger);
   }
 
   function durumKaydet() {
@@ -60,7 +77,7 @@
   /* ------------------------------------------------------------ form */
   function formuDoldur() {
     for (const alan of $$("#girdiFormu [name]")) {
-      const d = girdiler[alan.name];
+      const d = alan.name === "birikimOrani" ? oran : girdiler[alan.name];
       alan.value = alan.hasAttribute("data-para") ? tamFmt.format(d) : String(d);
     }
     $("#reelKip").checked = reel;
@@ -72,10 +89,24 @@
       const alan = e.target;
       if (!alan.name) return;
       const deger = alan.hasAttribute("data-para") ? paraCoz(alan.value) : sayiCoz(alan.value);
-      if (Number.isFinite(deger)) {
+      if (!Number.isFinite(deger)) return;
+      if (alan.name === "birikimOrani") {
+        oran = Math.max(0, deger);
+        if (girdiler.gelir > 0) {
+          girdiler.aylikKatki = Math.round((girdiler.gelir * oran) / 100);
+          alanYaz("aylikKatki", girdiler.aylikKatki);
+        }
+      } else {
         girdiler[alan.name] = deger;
-        hesaplaVeCiz();
+        if (alan.name === "gelir" && deger > 0) {
+          girdiler.aylikKatki = Math.round((deger * oran) / 100);
+          alanYaz("aylikKatki", girdiler.aylikKatki);
+        } else if (alan.name === "aylikKatki") {
+          oranHesapla();
+          alanYaz("birikimOrani", oran);
+        }
       }
+      hesaplaVeCiz();
     });
     form.addEventListener("focusout", (e) => {
       const alan = e.target;
@@ -85,6 +116,7 @@
     $("#sifirla").addEventListener("click", () => {
       girdiler = { ...H.VARSAYILAN };
       reel = true;
+      oranHesapla();
       formuDoldur();
       hesaplaVeCiz();
     });
@@ -109,6 +141,7 @@
     durumKaydet();
     uyariCiz();
     sonucCiz();
+    oranCiz();
     grafikCiz();
     kaynakCiz();
     tabloCiz();
@@ -141,6 +174,12 @@
     $("#sFark").textContent = (farkDeger >= 0 ? "+" : "−") + kisaPara(Math.abs(farkDeger));
     $("#sFark").className = farkDeger >= 0 ? "iyi" : "kotu";
     $("#sGerekenKatki").textContent = gerekenKatki === null ? "—" : kisaPara(gerekenKatki);
+    if (sonuc.gerekenOran !== null) {
+      const alt = document.createElement("span");
+      alt.className = "istatistik-alt";
+      alt.textContent = "gelirin " + oranYazi(yukariOran(sonuc.gerekenOran));
+      $("#sGerekenKatki").appendChild(alt);
+    }
     $("#sGerekenKatki").title = gerekenKatki === null ? "" : para(gerekenKatki) + " / ay (ilk yıl)";
     $("#sSurdur").textContent = kisaPara(reel ? surdurulebilirHarcama : surdurulebilirHarcama * F);
     $("#sBitis").textContent = baz.bitisYasi === null ? p.ufukYas + "+ yaş" : yasYazi(baz.bitisYasi);
@@ -152,15 +191,98 @@
       cumle = `<b>${yil} yıl</b> sonra, ${p.emekYas} yaşında emekli olduğunda birikimin <b>${p.ufukYas} yaşına kadar yetiyor</b>. ` +
         `Aylık <b>${para(p.harcama)}</b> harcamayı (bugünün parasıyla) karşılayıp üstüne ${kisaPara(Math.abs(farkDeger))} fazla bırakıyor.`;
     } else {
-      const ek = gerekenKatki !== null ? ` Hedefe ulaşmak için aylık katkını <b>${para(gerekenKatki)}</b> yapmalısın (şu an ${para(p.aylikKatki)}).` : "";
+      const oranEk = sonuc.gerekenOran !== null
+        ? `, yani gelirinin <b>${oranYazi(yukariOran(sonuc.gerekenOran))}</b> kadarını biriktirmelisin (şu an ${oranYazi(sonuc.oran)})`
+        : ` (şu an ${para(p.aylikKatki)})`;
+      const ek = gerekenKatki !== null ? ` Hedefe ulaşmak için aylık katkını <b>${para(gerekenKatki)}</b> yapmalısın${oranEk}.` : "";
       cumle = `Bu planla birikimin <b>${Math.floor(baz.bitisYasi)} yaşında tükeniyor</b>; ${p.ufukYas} yaşına ${Math.ceil(p.ufukYas - baz.bitisYasi)} yıl kala.` + ek;
     }
     $("#ozetCumle").innerHTML = cumle; // yalnızca kendi ürettiğimiz sayılar ve metinler
+
+    const yasam = $("#yasamNotu");
+    yasam.classList.toggle("gizli", !(p.gelir > 0));
+    if (p.gelir > 0) {
+      yasam.textContent = `Şu an birikimden sonra aylık ${para(Math.max(0, p.gelir - p.aylikKatki))} ile yaşıyorsun. Emeklilikteki harcamanı buna göre seçebilirsin.`;
+    }
 
     $("#sonucNot").textContent =
       `Tutarlar ${birim}. Sürdürülebilir harcama aylık, diğer gelir dahil. ` +
       `Kötümser senaryoda para ${sonuc.kotumser.bitisYasi === null ? p.ufukYas + " yaşına kadar yetiyor" : Math.floor(sonuc.kotumser.bitisYasi) + " yaşında bitiyor"}, ` +
       `iyimserde ${sonuc.iyimser.bitisYasi === null ? p.ufukYas + " yaşına kadar yetiyor" : Math.floor(sonuc.iyimser.bitisYasi) + " yaşında bitiyor"}.`;
+  }
+
+  /* ------------------------------------------------------------ oran tablosu */
+  const STANDART_ORANLAR = [5, 10, 15, 20, 25, 30, 40, 50];
+
+  function oranSec(yeni) {
+    oran = yeni;
+    girdiler.aylikKatki = Math.round((girdiler.gelir * oran) / 100);
+    alanYaz("birikimOrani", oran);
+    alanYaz("aylikKatki", girdiler.aylikKatki);
+    hesaplaVeCiz();
+  }
+
+  function oranCiz() {
+    const { p } = sonuc;
+    const varMi = p.gelir > 0;
+    $("#oranBos").classList.toggle("gizli", varMi);
+    $("#oranKap").classList.toggle("gizli", !varMi);
+    $("#oranNot").classList.toggle("gizli", !varMi);
+    $("#oranBaslik").textContent = varMi ? "gelir " + para(p.gelir) + "/ay" : "";
+    if (!varMi) return;
+
+    const simdiki = Math.round(sonuc.oran * 10) / 10;
+    const gereken = sonuc.gerekenOran !== null && sonuc.gerekenOran > 0 && sonuc.gerekenOran <= 100
+      ? yukariOran(sonuc.gerekenOran)
+      : null;
+    const oranlar = [...STANDART_ORANLAR];
+    for (const ek of [simdiki, gereken]) {
+      if (ek !== null && ek <= 100 && !oranlar.some((o) => Math.abs(o - ek) < 0.05)) oranlar.push(ek);
+    }
+    oranlar.sort((a, b) => a - b);
+
+    const govde = document.createDocumentFragment();
+    for (const s of H.oranTaramasi(p, oranlar)) {
+      const tr = document.createElement("tr");
+      tr.tabIndex = 0;
+      const buMu = Math.abs(s.oran - simdiki) < 0.05;
+      const gerekenMi = gereken !== null && Math.abs(s.oran - gereken) < 0.05;
+      tr.className = [buMu ? "secili" : "", gerekenMi ? "gereken" : ""].join(" ").trim();
+      if (buMu) tr.setAttribute("aria-current", "true");
+      const hucre = (metin, sinif) => {
+        const td = document.createElement("td");
+        td.textContent = metin;
+        if (sinif) td.className = sinif;
+        tr.appendChild(td);
+        return td;
+      };
+      const ilk = hucre(oranYazi(s.oran));
+      for (const [kosul, metin, renk] of [[buMu, "Şu an", ""], [gerekenMi, "Gereken", "yesil"]]) {
+        if (!kosul) continue;
+        const r = document.createElement("span");
+        r.className = "rozet" + (renk ? " " + renk : "");
+        r.textContent = metin;
+        ilk.appendChild(r);
+      }
+      hucre(para(s.katki));
+      hucre(kisaPara(goster(s.emekliBakiye, s.emekliFiyat)));
+      hucre(kisaPara(reel ? s.surdurulebilirHarcama : s.surdurulebilirHarcama * s.emekliFiyat) + "/ay");
+      hucre(s.hedefteMi ? p.ufukYas + "+ yaş ✓" : yasYazi(s.bitisYasi), s.hedefteMi ? "" : "yetmiyor");
+      tr.title = oranYazi(s.oran) + " oranını seç";
+      tr.addEventListener("click", () => oranSec(s.oran));
+      tr.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); oranSec(s.oran); }
+      });
+      govde.appendChild(tr);
+    }
+    $("#oranGovde").replaceChildren(govde);
+
+    let not = "";
+    if (sonuc.gerekenOran === null) not = "";
+    else if (sonuc.gerekenOran <= 0) not = "Mevcut birikimin tek başına yetiyor; katkı yapmasan da plan tutuyor.";
+    else if (sonuc.gerekenOran > 100) not = `Gelirinin tamamını biriktirsen bile yetmiyor (gereken ${oranYazi(sonuc.gerekenOran)}). Emeklilik yaşını, harcamayı ya da varsayımları gözden geçir.`;
+    else not = `Planın tutması için gelirinin en az ${oranYazi(yukariOran(sonuc.gerekenOran))} kadarını biriktirmen gerekiyor. Bir satıra tıklayınca o oran seçilir.`;
+    $("#oranNot").textContent = not;
   }
 
   /* ------------------------------------------------------------ grafik */
